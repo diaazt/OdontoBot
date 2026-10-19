@@ -57,6 +57,9 @@ def get_professionals(
         default=None,
         max_length=100
     ),
+    include_deleted: bool = Query(
+    default=False
+    ),
     page: int = Query(
         default=1,
         ge=1
@@ -73,6 +76,7 @@ def get_professionals(
         q=q,
         active=active,
         specialty=specialty,
+        include_deleted=include_deleted,
         page=page,
         page_size=page_size
     )

@@ -5,6 +5,28 @@ import phonenumbers
 from phonenumbers import NumberParseException
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator, Field, model_validator
 
+def normalize_dni(
+    value: str
+) -> str:
+    normalized = (
+        value
+        .strip()
+        .replace(".", "")
+        .replace("-", "")
+        .replace(" ", "")
+    )
+
+    if not normalized.isdigit():
+        raise ValueError(
+            "DNI must contain only digits"
+        )
+
+    if not 6 <= len(normalized) <= 8:
+        raise ValueError(
+            "DNI must contain between 6 and 8 digits"
+        )
+
+    return normalized
 
 def normalize_phone(value: str) -> str:
     try:
@@ -25,74 +47,149 @@ def normalize_phone(value: str) -> str:
 class PatientCreate(BaseModel):
     first_name: str
     last_name: str
+    dni: str | None = None
     phone: str
     email: EmailStr | None = None
 
-    @field_validator("first_name", "last_name")
+    @field_validator(
+        "first_name",
+        "last_name"
+    )
     @classmethod
-    def validate_names(cls, value: str) -> str:
+    def validate_names(
+        cls,
+        value: str
+    ) -> str:
         value = value.strip()
 
         if not value:
-            raise ValueError("Name cannot be empty")
+            raise ValueError(
+                "Name cannot be empty"
+            )
 
         return value
 
-    @field_validator("phone")
+    @field_validator("dni")
     @classmethod
-    def validate_phone(cls, value: str) -> str:
-        return normalize_phone(value)
-
-    @field_validator("email")
-    @classmethod
-    def normalize_email(cls, value: EmailStr | None):
+    def validate_dni(
+        cls,
+        value: str | None
+    ) -> str | None:
         if value is None:
             return None
 
-        return str(value).lower()
+        value = value.strip()
+
+        if not value:
+            return None
+
+        return normalize_dni(
+            value
+        )
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(
+        cls,
+        value: str
+    ) -> str:
+        return normalize_phone(
+            value
+        )
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(
+        cls,
+        value: EmailStr | None
+    ):
+        if value is None:
+            return None
+
+        return str(
+            value
+        ).lower()
 
 
 class PatientUpdate(BaseModel):
     first_name: str | None = None
     last_name: str | None = None
+    dni: str | None = None
     phone: str | None = None
     email: EmailStr | None = None
     active: bool | None = None
 
-    @field_validator("first_name", "last_name")
+    @field_validator(
+        "first_name",
+        "last_name"
+    )
     @classmethod
-    def validate_names(cls, value: str | None) -> str | None:
+    def validate_names(
+        cls,
+        value: str | None
+    ) -> str | None:
         if value is None:
             return None
 
         value = value.strip()
 
         if not value:
-            raise ValueError("Name cannot be empty")
+            raise ValueError(
+                "Name cannot be empty"
+            )
 
         return value
 
-    @field_validator("phone")
+    @field_validator("dni")
     @classmethod
-    def validate_phone(cls, value: str | None) -> str | None:
+    def validate_dni(
+        cls,
+        value: str | None
+    ) -> str | None:
         if value is None:
             return None
 
-        return normalize_phone(value)
+        value = value.strip()
+
+        if not value:
+            return None
+
+        return normalize_dni(
+            value
+        )
+
+    @field_validator("phone")
+    @classmethod
+    def validate_phone(
+        cls,
+        value: str | None
+    ) -> str | None:
+        if value is None:
+            return None
+
+        return normalize_phone(
+            value
+        )
 
     @field_validator("email")
     @classmethod
-    def normalize_email(cls, value: EmailStr | None):
+    def normalize_email(
+        cls,
+        value: EmailStr | None
+    ):
         if value is None:
             return None
 
-        return str(value).lower()
+        return str(
+            value
+        ).lower()
 
 
 class PatientResponse(BaseModel):
     id: int
     first_name: str
     last_name: str
+    dni: str | None
     phone: str
     email: EmailStr | None
     active: bool
@@ -100,10 +197,15 @@ class PatientResponse(BaseModel):
     updated_at: datetime
     deleted_at: datetime | None
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        from_attributes=True
+    )
+
 
 class PatientListResponse(BaseModel):
-    items: list[PatientResponse]
+    items: list[
+        PatientResponse
+    ]
     total: int
     page: int
     page_size: int
@@ -707,6 +809,28 @@ class UserResponse(BaseModel):
         from_attributes=True
     )
 
+class UserUpdate(BaseModel):
+    email: EmailStr | None = None
+    role: UserRole | None = None
+    active: bool | None = None
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(
+        cls,
+        value: EmailStr | None
+    ) -> str | None:
+        if value is None:
+            return None
+
+        return str(value).strip().lower()
+
+
+class UserListResponse(BaseModel):
+    items: list[UserResponse]
+    total: int
+    page: int
+    page_size: int
 
 class LoginRequest(BaseModel):
     email: EmailStr

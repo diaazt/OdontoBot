@@ -102,6 +102,7 @@ def get_appointments(
     status: str | None = None,
     start_from=None,
     start_until=None,
+    include_deleted: bool = False,
     page: int = 1,
     page_size: int = 20
 ):
@@ -112,6 +113,7 @@ def get_appointments(
         status=status,
         start_from=start_from,
         start_until=start_until,
+        include_deleted=include_deleted,
         page=page,
         page_size=page_size
     )

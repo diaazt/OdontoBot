@@ -15,7 +15,12 @@ class Patient(Base):
 
     first_name: Mapped[str] = mapped_column(String(100))
     last_name: Mapped[str] = mapped_column(String(100))
-
+    dni: Mapped[str | None] = mapped_column(
+    String(20),
+    nullable=True,
+    unique=True,
+    index=True
+    )
     phone: Mapped[str] = mapped_column(String(30), index=True)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
 
@@ -37,6 +42,10 @@ class Patient(Base):
     CheckConstraint(
         r"phone ~ '^\+[1-9][0-9]{7,14}$'",
         name="ck_patients_phone_e164"
+    ),
+    CheckConstraint(
+        "dni IS NULL OR dni ~ '^[0-9]{6,8}$'",
+        name="ck_patients_dni_format"
     ),
     )
     updated_at: Mapped[datetime] = mapped_column(

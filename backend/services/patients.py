@@ -24,7 +24,7 @@ def create_patient(
 
     if duplicate is not None:
         raise PatientDuplicateError(
-            "A patient with the same name and contact information already exists."
+            "A patient with the same DNI or matching contact information already exists."
         )
 
     archived = crud.find_archived_duplicate_patient(db, patient)

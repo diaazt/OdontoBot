@@ -54,6 +54,9 @@ def get_services(
         max_length=100
     ),
     active: bool | None = None,
+    include_deleted: bool = Query(
+        default=False
+    ),
     page: int = Query(
         default=1,
         ge=1
@@ -69,6 +72,7 @@ def get_services(
         db=db,
         q=q,
         active=active,
+        include_deleted=include_deleted,
         page=page,
         page_size=page_size
     )

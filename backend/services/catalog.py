@@ -86,6 +86,7 @@ def get_services(
     db: Session,
     q: str | None = None,
     active: bool | None = None,
+    include_deleted: bool = False,
     page: int = 1,
     page_size: int = 20
 ):
@@ -93,6 +94,7 @@ def get_services(
         db=db,
         q=q,
         active=active,
+        include_deleted=include_deleted,
         page=page,
         page_size=page_size
     )

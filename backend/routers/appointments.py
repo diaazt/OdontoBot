@@ -58,6 +58,10 @@ def create_appointment(
     "/",
     response_model=schemas.AppointmentListResponse
 )
+@router.get(
+    "/",
+    response_model=schemas.AppointmentListResponse
+)
 def get_appointments(
     patient_id: int | None = Query(
         default=None,
@@ -70,6 +74,9 @@ def get_appointments(
     status: schemas.AppointmentStatus | None = None,
     start_from: datetime | None = None,
     start_until: datetime | None = None,
+    include_deleted: bool = Query(
+        default=False
+    ),
     page: int = Query(
         default=1,
         ge=1
@@ -88,6 +95,7 @@ def get_appointments(
         status=status,
         start_from=start_from,
         start_until=start_until,
+        include_deleted=include_deleted,
         page=page,
         page_size=page_size
     )

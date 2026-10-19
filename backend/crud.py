@@ -1,4 +1,4 @@
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 import models
@@ -36,13 +36,16 @@ def get_patients(
     db: Session,
     q: str | None = None,
     active: bool | None = None,
+    include_deleted: bool = False,
     page: int = 1,
     page_size: int = 20
 ):
+    filters = []
 
-    filters = [
-        models.Patient.deleted_at.is_(None)
-    ]
+    if not include_deleted:
+        filters.append(
+            models.Patient.deleted_at.is_(None)
+        )
 
     if active is not None:
         filters.append(
@@ -50,15 +53,42 @@ def get_patients(
         )
 
     if q:
-        search = f"%{q.strip()}%"
+        raw_search = q.strip()
+        search = f"%{raw_search}%"
+
+        search_conditions = [
+            models.Patient.first_name.ilike(search),
+            models.Patient.last_name.ilike(search),
+
+            func.concat(
+                models.Patient.first_name,
+                " ",
+                models.Patient.last_name
+            ).ilike(search),
+
+            models.Patient.phone.ilike(search),
+            models.Patient.email.ilike(search),
+        ]
+
+        # Solo interpretamos la búsqueda como DNI
+        # si contiene exclusivamente números y
+        # separadores habituales de DNI.
+        dni_candidate = (
+            raw_search
+            .replace(".", "")
+            .replace("-", "")
+            .replace(" ", "")
+        )
+
+        if dni_candidate.isdigit():
+            search_conditions.append(
+                models.Patient.dni.ilike(
+                    f"%{dni_candidate}%"
+                )
+            )
 
         filters.append(
-            or_(
-                models.Patient.first_name.ilike(search),
-                models.Patient.last_name.ilike(search),
-                models.Patient.phone.ilike(search),
-                models.Patient.email.ilike(search),
-            )
+            or_(*search_conditions)
         )
 
     total_statement = (
@@ -67,7 +97,10 @@ def get_patients(
         .where(*filters)
     )
 
-    total = db.scalar(total_statement) or 0
+    total = (
+        db.scalar(total_statement)
+        or 0
+    )
 
     statement = (
         select(models.Patient)
@@ -77,11 +110,15 @@ def get_patients(
             models.Patient.first_name,
             models.Patient.id
         )
-        .offset((page - 1) * page_size)
+        .offset(
+            (page - 1) * page_size
+        )
         .limit(page_size)
     )
 
-    patients = db.scalars(statement).all()
+    patients = db.scalars(
+        statement
+    ).all()
 
     return patients, total
 
@@ -91,22 +128,61 @@ def find_duplicate_patient(
 ) -> models.Patient | None:
 
     contact_conditions = [
-        models.Patient.phone == patient.phone
+        models.Patient.phone ==
+        patient.phone
     ]
 
     if patient.email is not None:
         contact_conditions.append(
-            func.lower(models.Patient.email) == patient.email.lower()
+            func.lower(
+                models.Patient.email
+            ) ==
+            patient.email.lower()
         )
 
-    statement = select(models.Patient).where(
-        models.Patient.deleted_at.is_(None),
-        func.lower(models.Patient.first_name) == patient.first_name.lower(),
-        func.lower(models.Patient.last_name) == patient.last_name.lower(),
-        or_(*contact_conditions)
+    same_name_and_contact = and_(
+        func.lower(
+            models.Patient.first_name
+        ) ==
+        patient.first_name.lower(),
+
+        func.lower(
+            models.Patient.last_name
+        ) ==
+        patient.last_name.lower(),
+
+        or_(
+            *contact_conditions
+        )
     )
 
-    return db.scalar(statement)
+    duplicate_conditions = [
+        same_name_and_contact
+    ]
+
+    if patient.dni is not None:
+        duplicate_conditions.append(
+            models.Patient.dni ==
+            patient.dni
+        )
+
+    statement = (
+        select(
+            models.Patient
+        )
+        .where(
+            models.Patient.deleted_at.is_(
+                None
+            ),
+            or_(
+                *duplicate_conditions
+            )
+        )
+    )
+
+    return db.scalar(
+        statement
+    )
 
 def update_patient(
     db: Session,
@@ -152,22 +228,61 @@ def find_archived_duplicate_patient(
 ) -> models.Patient | None:
 
     contact_conditions = [
-        models.Patient.phone == patient.phone
+        models.Patient.phone ==
+        patient.phone
     ]
 
     if patient.email is not None:
         contact_conditions.append(
-            func.lower(models.Patient.email) == patient.email.lower()
+            func.lower(
+                models.Patient.email
+            ) ==
+            patient.email.lower()
         )
 
-    statement = select(models.Patient).where(
-        models.Patient.deleted_at.is_not(None),
-        func.lower(models.Patient.first_name) == patient.first_name.lower(),
-        func.lower(models.Patient.last_name) == patient.last_name.lower(),
-        or_(*contact_conditions)
+    same_name_and_contact = and_(
+        func.lower(
+            models.Patient.first_name
+        ) ==
+        patient.first_name.lower(),
+
+        func.lower(
+            models.Patient.last_name
+        ) ==
+        patient.last_name.lower(),
+
+        or_(
+            *contact_conditions
+        )
     )
 
-    return db.scalar(statement)
+    duplicate_conditions = [
+        same_name_and_contact
+    ]
+
+    if patient.dni is not None:
+        duplicate_conditions.append(
+            models.Patient.dni ==
+            patient.dni
+        )
+
+    statement = (
+        select(
+            models.Patient
+        )
+        .where(
+            models.Patient.deleted_at.is_not(
+                None
+            ),
+            or_(
+                *duplicate_conditions
+            )
+        )
+    )
+
+    return db.scalar(
+        statement
+    )
 
 def restore_patient(
     db: Session,
@@ -270,13 +385,16 @@ def get_professionals(
     q: str | None = None,
     active: bool | None = None,
     specialty: str | None = None,
+    include_deleted: bool = False,
     page: int = 1,
     page_size: int = 20
 ):
+    filters = []
 
-    filters = [
-        models.Professional.deleted_at.is_(None)
-    ]
+    if not include_deleted:
+        filters.append(
+            models.Professional.deleted_at.is_(None)
+        )
 
     if active is not None:
         filters.append(
@@ -297,6 +415,13 @@ def get_professionals(
             or_(
                 models.Professional.first_name.ilike(search),
                 models.Professional.last_name.ilike(search),
+
+                func.concat(
+                    models.Professional.first_name,
+                    " ",
+                    models.Professional.last_name
+                ).ilike(search),
+
                 models.Professional.specialty.ilike(search),
                 models.Professional.license_number.ilike(search),
                 models.Professional.phone.ilike(search),
@@ -320,11 +445,15 @@ def get_professionals(
             models.Professional.first_name,
             models.Professional.id
         )
-        .offset((page - 1) * page_size)
+        .offset(
+            (page - 1) * page_size
+        )
         .limit(page_size)
     )
 
-    professionals = db.scalars(statement).all()
+    professionals = db.scalars(
+        statement
+    ).all()
 
     return professionals, total
 
@@ -539,12 +668,16 @@ def get_services(
     db: Session,
     q: str | None = None,
     active: bool | None = None,
+    include_deleted: bool = False,
     page: int = 1,
     page_size: int = 20
 ):
-    filters = [
-        models.Service.deleted_at.is_(None)
-    ]
+    filters = []
+
+    if not include_deleted:
+        filters.append(
+            models.Service.deleted_at.is_(None)
+        )
 
     if active is not None:
         filters.append(
@@ -579,11 +712,15 @@ def get_services(
             models.Service.name,
             models.Service.id
         )
-        .offset((page - 1) * page_size)
+        .offset(
+            (page - 1) * page_size
+        )
         .limit(page_size)
     )
 
-    services = db.scalars(statement).all()
+    services = db.scalars(
+        statement
+    ).all()
 
     return services, total
 
@@ -809,12 +946,16 @@ def get_appointments(
     status: str | None = None,
     start_from: datetime | None = None,
     start_until: datetime | None = None,
+    include_deleted: bool = False,
     page: int = 1,
     page_size: int = 20
 ):
-    filters = [
-        models.Appointment.deleted_at.is_(None)
-    ]
+    filters = []
+
+    if not include_deleted:
+        filters.append(
+            models.Appointment.deleted_at.is_(None)
+        )
 
     if patient_id is not None:
         filters.append(
@@ -860,7 +1001,9 @@ def get_appointments(
         .limit(page_size)
     )
 
-    appointments = db.scalars(statement).all()
+    appointments = db.scalars(
+        statement
+    ).all()
 
     return appointments, total
 
@@ -1192,6 +1335,78 @@ def get_user_by_email(
 
     return db.scalar(statement)
 
+def get_users(
+    db: Session,
+    q: str | None = None,
+    role: str | None = None,
+    active: bool | None = None,
+    page: int = 1,
+    page_size: int = 20
+):
+    filters = []
+
+    if q:
+        search = f"%{q.strip()}%"
+
+        filters.append(
+            models.User.email.ilike(search)
+        )
+
+    if role is not None:
+        filters.append(
+            models.User.role == role
+        )
+
+    if active is not None:
+        filters.append(
+            models.User.active == active
+        )
+
+    total_statement = (
+        select(func.count())
+        .select_from(models.User)
+        .where(*filters)
+    )
+
+    total = db.scalar(
+        total_statement
+    ) or 0
+
+    statement = (
+        select(models.User)
+        .where(*filters)
+        .order_by(
+            models.User.email,
+            models.User.id
+        )
+        .offset(
+            (page - 1) * page_size
+        )
+        .limit(page_size)
+    )
+
+    users = db.scalars(
+        statement
+    ).all()
+
+    return users, total
+
+
+def update_user(
+    db: Session,
+    db_user: models.User,
+    update_data: dict
+):
+    for field, value in update_data.items():
+        setattr(
+            db_user,
+            field,
+            value
+        )
+
+    db.flush()
+
+    return db_user
 
 def create_user(
     db: Session,
