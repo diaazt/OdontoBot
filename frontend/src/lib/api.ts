@@ -1619,3 +1619,91 @@ export async function updateUser(
 
   return response.json();
 }
+
+// --------------------
+// AI RECEPTION
+// --------------------
+
+export type AIReceptionIntent =
+  | "book_appointment"
+  | "reschedule_appointment"
+  | "cancel_appointment"
+  | "general_question"
+  | "other";
+
+
+export type AITimePreference =
+  | "morning"
+  | "afternoon"
+  | "evening"
+  | "any";
+
+
+export type AIReceptionResult = {
+  intent: AIReceptionIntent;
+
+  service_id: number | null;
+  professional_id: number | null;
+
+  target_date: string | null;
+
+  time_preference:
+    AITimePreference;
+
+  needs_clarification: boolean;
+
+  clarification_question:
+    string | null;
+
+  summary: string;
+
+  confidence: number;
+
+  service_name:
+    string | null;
+
+  professional_name:
+    string | null;
+
+  duration_minutes:
+    number | null;
+};
+
+
+export async function interpretAIReception(
+  token: string,
+  message: string
+): Promise<AIReceptionResult> {
+  const response =
+    await fetch(
+      `${API_URL}/ai-reception/interpret`,
+      {
+        method: "POST",
+
+        headers: {
+          ...getAuthHeaders(
+            token
+          ),
+
+          "Content-Type":
+            "application/json",
+        },
+
+        body:
+          JSON.stringify({
+            message,
+          }),
+      }
+    );
+
+  if (!response.ok) {
+    throw new Error(
+      await getApiErrorMessage(
+        response,
+        "No se pudo interpretar el mensaje"
+      )
+    );
+  }
+
+  return response.json();
+}
