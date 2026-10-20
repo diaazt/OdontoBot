@@ -21,10 +21,17 @@ TimePreference = Literal[
 ]
 
 
+ProfessionalPreference = Literal[
+    "specific",
+    "any",
+    "unknown",
+]
+
+
 class AIReceptionRequest(BaseModel):
     message: str = Field(
         min_length=1,
-        max_length=1000
+        max_length=3000
     )
 
 
@@ -34,6 +41,8 @@ class AIReceptionInterpretation(BaseModel):
     service_id: int | None
 
     professional_id: int | None
+
+    professional_preference: ProfessionalPreference
 
     target_date: date | None
 

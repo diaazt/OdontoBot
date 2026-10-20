@@ -1647,8 +1647,7 @@ export type AIReceptionResult = {
 
   target_date: string | null;
 
-  time_preference:
-    AITimePreference;
+  time_preference: AITimePreference;
 
   needs_clarification: boolean;
 
@@ -1666,7 +1665,12 @@ export type AIReceptionResult = {
     string | null;
 
   duration_minutes:
-    number | null;
+    number | null; 
+ 
+  professional_preference:
+    | "specific"
+    | "any"
+    | "unknown";
 };
 
 
