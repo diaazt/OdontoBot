@@ -12,6 +12,12 @@ class Settings(BaseSettings):
     patient_site_url: str = "http://127.0.0.1:3000"
     clinic_timezone: str = "America/Argentina/Buenos_Aires"
     
+    whatsapp_phone_id: str = ""
+    whatsapp_verify_token: str = ""
+    whatsapp_app_secret: str = ""
+    whatsapp_access_token: str = ""
+    whatsapp_graph_version: str = "v23.0"
+
     auth_secret_key: str
     access_token_expire_minutes: int = 60
 

@@ -9,7 +9,11 @@ from routers import appointments, auth, availability, patients, professionals, s
 from fastapi.middleware.cors import CORSMiddleware
 from routers import ai_reception, reports
 
+from routers import whatsapp
+from services.whatsapp_delivery import lifespan
+
 app = FastAPI(
+    lifespan=lifespan,
     title="OdontoBot API",
     version="0.1.0"
 )
@@ -25,6 +29,7 @@ app.add_middleware(
 for clinical_router in (patients.router, professionals.router, services.router,
                         appointments.router, availability.router):
     app.include_router(clinical_router, dependencies=[Depends(get_current_user)])
+app.include_router(whatsapp.router)
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(ai_reception.router)

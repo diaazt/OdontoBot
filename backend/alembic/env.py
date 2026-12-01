@@ -4,6 +4,7 @@ from alembic import context
 
 from database import Base, engine
 import models
+import whatsapp_models
 
 
 config = context.config
