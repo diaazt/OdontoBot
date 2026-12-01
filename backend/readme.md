@@ -42,3 +42,17 @@ Administración crea la cuenta en Usuarios, verifica la identidad del titular y 
 El odontólogo registra evoluciones y correcciones como entradas fechadas, atribuidas a su identidad profesional. Puede adjuntar imágenes PNG/JPEG de hasta 8 MB y compartirlas individualmente con el paciente. Todo acceso al archivo pasa por autenticación y se comprueba su autorización en ese momento. La revocación limita las consultas futuras al servidor. Los estudios se guardan en PostgreSQL y deben incluirse en las copias de seguridad.
 
 El portal permite consultar turnos propios, confirmarlos, cancelarlos, pedir un cambio o solicitar un nuevo turno a recepción. Un correo de contacto se puede actualizar por separado de la credencial de acceso. Los enlaces de recordatorio conservan su alcance original y no autorizan el acceso a la historia.
+
+## Demo local de tres perfiles
+
+Desde backend, con el entorno virtual activo, ejecutá `python -m scripts.demo_consultorio`. Usa PostgreSQL local (base odontobot_test), tablas temporales y una clave de sesión exclusiva para esta ejecución. Al reiniciar el proceso, el turno y el estudio ficticios vuelven a su estado inicial. El acceso rápido por rol existe únicamente en este proceso de demostración.
+
+Desde frontend, en una segunda terminal PowerShell, ejecutá:
+
+```powershell
+$env:NEXT_PUBLIC_LOCAL_DEMO="1"
+$env:NEXT_PUBLIC_API_URL="http://127.0.0.1:8100"
+node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port 3100
+```
+
+Abrí http://127.0.0.1:3100/demo y usá «Cambiar de perfil» durante la presentación. El contacto de WhatsApp y la ilustración dental son ficticios.

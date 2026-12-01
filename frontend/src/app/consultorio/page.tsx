@@ -5,14 +5,14 @@ import {clinicalFile,staffRequest} from "@/lib/api";
 
 type Person={id:number;name:string};
 type Visit={id:number;patient:Person;professional:Person;start:string;status:string};
-type Workspace={email?:string;linked:boolean;role:string;patients:Person[];professionals:Person[];visits:Visit[]};
+type Workspace={timezone:string;email?:string;linked:boolean;role:string;patients:Person[];professionals:Person[];visits:Visit[]};
 type RecordData={notes:{id:number;author:string;body:string;at:string}[];files:{id:number;title:string;shared:boolean;at:string}[]};
 const control="rounded-lg border bg-white px-3 py-2 text-sm disabled:opacity-50";
 const box="space-y-3 rounded-xl border bg-white p-5";
-const date=(value:string)=>new Date(value).toLocaleString("es-AR");
+const date=(value:string,zone:string)=>new Date(value).toLocaleString("es-AR",{timeZone:zone,dateStyle:"short",timeStyle:"short"});
 const labels:Record<string,string>={confirmed:"Confirmado",scheduled:"Agendado",cancelled:"Cancelado",completed:"Atendido",no_show:"Ausente"};
 
-function RecordView({person,patient,professionals}:{person:Person;patient:boolean;professionals:Person[]}){
+function RecordView({person,patient,professionals,zone}:{zone:string;person:Person;patient:boolean;professionals:Person[]}){
   const path="/clinic/patients/"+person.id;
   const [data,setData]=useState<RecordData|null>(null);
   const [text,setText]=useState("");
@@ -32,11 +32,11 @@ function RecordView({person,patient,professionals}:{person:Person;patient:boolea
   return <section className={box}><h2 className="text-xl font-semibold">{patient?"Mis documentos":"Ficha de "+person.name}</h2>
     <p role="status">{status}</p>{data&&<>
     {!patient&&<><h3 className="font-semibold">Evolución clínica</h3>
-      {data.notes.map(n=><article className="border-l-2 px-3" key={n.id}><small>{date(n.at)} · {n.author}</small><p className="whitespace-pre-wrap">{n.body}</p></article>)}
+      {data.notes.map(n=><article className="border-l-2 px-3" key={n.id}><small>{date(n.at,zone)} · {n.author}</small><p className="whitespace-pre-wrap">{n.body}</p></article>)}
       <label className="block">Nueva evolución o corrección<textarea className="block w-full rounded-lg border p-2" maxLength={10000} value={text} onChange={e=>setText(e.target.value)}/></label>
       <button className={control} disabled={busy||!text.trim()} onClick={()=>act(async()=>{await staffRequest(path+"/notes",{body:text});setText("");},"Evolución registrada.")}>Firmar y guardar</button></>}
     <h3 className="font-semibold">Estudios</h3>{!data.files.length&&<p>Todavía no hay estudios disponibles.</p>}
-    {data.files.map(f=><div key={f.id} className="flex flex-wrap items-center gap-3"><strong>{f.title}</strong><small>{date(f.at)}</small>
+    {data.files.map(f=><div key={f.id} className="flex flex-wrap items-center gap-3"><strong>{f.title}</strong><small>{date(f.at,zone)}</small>
       <button className={control} disabled={busy} onClick={()=>act(async()=>setImage(URL.createObjectURL(await clinicalFile(path+"/files/"+f.id))),"")}>Ver imagen</button>
       {!patient&&<button className={control} disabled={busy} onClick={()=>act(async()=>{await staffRequest(path+"/files/"+f.id+"/sharing",{shared:!f.shared});},"Visibilidad actualizada.")}>{f.shared?"Dejar de compartir":"Compartir con paciente"}</button>}</div>)}
     {image&&<figure><img className="max-h-[65vh] max-w-full object-contain" src={image} alt="Estudio seleccionado"/><button className={control} onClick={()=>setImage("")}>Cerrar imagen</button></figure>}
@@ -84,7 +84,7 @@ function MyWorkspace(){
     <p role="status">{status}</p>{data&&!data.linked&&<p>Tu cuenta todavía necesita una ficha vinculada. Administración puede asignarla desde Accesos.</p>}
     {data?.linked&&<><section className={box}><h2 className="text-xl font-semibold">Mis turnos</h2>
       {!data.visits.length&&<p>Todavía no tenés turnos registrados.</p>}{data.visits.map(v=><div className="flex flex-wrap items-center gap-3 border-t py-2" key={v.id}>
-      <strong>{date(v.start)}</strong><span>{patient?v.professional.name:v.patient.name} · {labels[v.status]??v.status}</span>
+      <strong>{date(v.start,data.timezone)}</strong><span>{patient?v.professional.name:v.patient.name} · {labels[v.status]??v.status}</span>
       {!patient&&data.patients.some(p=>p.id===v.patient.id)&&<button className={control} onClick={()=>setSelected(v.patient.id)}>Abrir ficha</button>}
       {patient&&new Date(v.start)>new Date()&&["scheduled","confirmed"].includes(v.status)&&<>
       {v.status==="scheduled"&&<button className={control} disabled={busy} onClick={()=>visit(v.id,"confirm")}>Confirmar</button>}
@@ -96,7 +96,7 @@ function MyWorkspace(){
         <label className="block">Correo de contacto <input type="email" className={control} value={email} placeholder={data.email??"Tu correo"} onChange={e=>setEmail(e.target.value)}/></label>
         <button className={control} disabled={busy||!email.trim()} onClick={()=>patientAction("email")}>Actualizar correo</button></section>}
       {!patient&&<section className={box}><h2 className="font-semibold">Mis pacientes</h2><select className={control} value={selected} aria-label="Elegir ficha" onChange={e=>setSelected(+e.target.value)}><option value={0}>Elegir ficha</option>{data.patients.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></section>}
-      {person&&<RecordView key={person.id} person={person} patient={patient} professionals={data.professionals}/>}</>}
+      {person&&<RecordView key={person.id} zone={data.timezone} person={person} patient={patient} professionals={data.professionals}/>}</>}
     </main>;
 }
 export default function Page(){return <AppShell><MyWorkspace/></AppShell>;}

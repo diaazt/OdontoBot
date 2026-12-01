@@ -1,7 +1,6 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   Activity,
   ArrowRight,
@@ -18,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export default function LoginPage() {
-  const router = useRouter();
+
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -42,7 +41,7 @@ export default function LoginPage() {
       );
 
       const user = await getCurrentUser(data.access_token);
-      router.push(user.role==="patient" || user.role==="professional" ? "/consultorio" : "/dashboard");
+      window.location.replace(user.role==="patient" || user.role==="professional" ? "/consultorio" : "/dashboard");
     } catch (error) {
       setError(
         error instanceof Error

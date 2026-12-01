@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from auth_dependencies import get_current_user, require_roles
+from config import settings
 from database import get_db
 from models import Appointment, Patient, Professional, User, ReceptionCase
 from clinic_models import ClinicIdentity, CareTeam, ClinicalEntry, ClinicalFile
@@ -112,7 +113,7 @@ def workspace(user=member,db:Session=session):
     person=identity(db,user)
     patient=user.role=="patient"
     if not person:
-        return {"role":user.role,"linked":False,"patients":[],"visits":[],"professionals":[]}
+        return {"timezone":settings.clinic_timezone,"role":user.role,"linked":False,"patients":[],"visits":[],"professionals":[]}
     people=active(Patient)
     visits=select(Appointment,Patient,Professional).join(Patient,Patient.id==Appointment.patient_id).join(
         Professional,Professional.id==Appointment.professional_id).where(Appointment.deleted_at.is_(None))
@@ -122,7 +123,7 @@ def workspace(user=member,db:Session=session):
     else:
         people=people.join(CareTeam).where(CareTeam.professional_id==person.id)
         visits=visits.where(Appointment.professional_id==person.id)
-    return {"role":user.role,"linked":True,"email":person.email if patient else None,"patients":[named(p) for p in db.scalars(people.order_by(Patient.last_name))],
+    return {"timezone":settings.clinic_timezone,"role":user.role,"linked":True,"email":person.email if patient else None,"patients":[named(p) for p in db.scalars(people.order_by(Patient.last_name))],
             "professionals":[] if patient else [named(p) for p in db.scalars(active(Professional).where(Professional.id!=person.id))],
             "visits":[{"id":a.id,"patient":named(p),"professional":named(pro),"start":a.start_at,"status":a.status}
                       for a,p,pro in db.execute(visits.order_by(Appointment.start_at.desc()))]}
