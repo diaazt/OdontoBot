@@ -68,3 +68,11 @@ def client(anonymous_client, db):
     db.flush()
     anonymous_client.headers["Authorization"] = f"Bearer {create_access_token(user.id)}"
     return anonymous_client
+
+
+@pytest.fixture
+def admin_client(client, db):
+    user = db.query(models.User).filter_by(email="staff@example.com").one()
+    user.role = "admin"
+    db.flush()
+    return client

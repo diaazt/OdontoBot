@@ -1,5 +1,5 @@
-def test_create_and_get_professional(client):
-    response = client.post(
+def test_create_and_get_professional(admin_client):
+    response = admin_client.post(
         "/professionals/",
         json={
             "first_name": "Juan",
@@ -20,7 +20,7 @@ def test_create_and_get_professional(client):
 
     professional_id = professional["id"]
 
-    response = client.get(
+    response = admin_client.get(
         f"/professionals/{professional_id}"
     )
 
@@ -28,7 +28,7 @@ def test_create_and_get_professional(client):
     assert response.json()["id"] == professional_id
 
 
-def test_duplicate_professional_returns_409(client):
+def test_duplicate_professional_returns_409(admin_client):
     professional_data = {
         "first_name": "Maria",
         "last_name": "Gomez",
@@ -38,14 +38,14 @@ def test_duplicate_professional_returns_409(client):
         "email": "maria@test.com"
     }
 
-    first_response = client.post(
+    first_response = admin_client.post(
         "/professionals/",
         json=professional_data
     )
 
     assert first_response.status_code == 201
 
-    second_response = client.post(
+    second_response = admin_client.post(
         "/professionals/",
         json=professional_data
     )
@@ -53,8 +53,8 @@ def test_duplicate_professional_returns_409(client):
     assert second_response.status_code == 409
 
 
-def test_update_professional(client):
-    create_response = client.post(
+def test_update_professional(admin_client):
+    create_response = admin_client.post(
         "/professionals/",
         json={
             "first_name": "Pedro",
@@ -70,7 +70,7 @@ def test_update_professional(client):
 
     professional_id = create_response.json()["id"]
 
-    update_response = client.patch(
+    update_response = admin_client.patch(
         f"/professionals/{professional_id}",
         json={
             "specialty": "Endodoncia"
@@ -82,8 +82,8 @@ def test_update_professional(client):
     assert update_response.json()["first_name"] == "Pedro"
 
 
-def test_soft_delete_and_restore_professional(client):
-    create_response = client.post(
+def test_soft_delete_and_restore_professional(admin_client):
+    create_response = admin_client.post(
         "/professionals/",
         json={
             "first_name": "Lucia",
@@ -99,34 +99,34 @@ def test_soft_delete_and_restore_professional(client):
 
     professional_id = create_response.json()["id"]
 
-    delete_response = client.delete(
+    delete_response = admin_client.delete(
         f"/professionals/{professional_id}"
     )
 
     assert delete_response.status_code == 200
     assert delete_response.json()["deleted_at"] is not None
 
-    get_response = client.get(
+    get_response = admin_client.get(
         f"/professionals/{professional_id}"
     )
 
     assert get_response.status_code == 404
 
-    restore_response = client.post(
+    restore_response = admin_client.post(
         f"/professionals/{professional_id}/restore"
     )
 
     assert restore_response.status_code == 200
     assert restore_response.json()["deleted_at"] is None
 
-    get_response = client.get(
+    get_response = admin_client.get(
         f"/professionals/{professional_id}"
     )
 
     assert get_response.status_code == 200
 
 
-def test_professional_search_and_pagination(client):
+def test_professional_search_and_pagination(admin_client):
     professionals = [
         {
             "first_name": "Carlos",
@@ -155,14 +155,14 @@ def test_professional_search_and_pagination(client):
     ]
 
     for professional in professionals:
-        response = client.post(
+        response = admin_client.post(
             "/professionals/",
             json=professional
         )
 
         assert response.status_code == 201
 
-    response = client.get(
+    response = admin_client.get(
         "/professionals/",
         params={
             "specialty": "Ortodoncia",

@@ -332,7 +332,8 @@ def test_filter_appointments_by_professional(
         == professional_1.id
     )
 
-def test_absence_blocks_new_and_rescheduled_appointments(client, db):
+def test_absence_blocks_new_and_rescheduled_appointments(admin_client, db):
+    client = admin_client
     patient = create_patient(db)
     professional = create_professional(db)
     payload = appointment_payload(patient.id, professional.id)

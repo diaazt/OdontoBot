@@ -66,6 +66,7 @@ function getRoleLabel(
   role: UserRole
 ) {
   const labels = {
+    patient: "Paciente",
     admin:
       "Administrador",
 
@@ -358,6 +359,7 @@ export default function UserDialog({
                   Secretaría
                 </SelectItem>
 
+                <SelectItem value="patient">Paciente</SelectItem>
                 <SelectItem value="professional">
                   Profesional
                 </SelectItem>

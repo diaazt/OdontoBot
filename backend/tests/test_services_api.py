@@ -1,5 +1,5 @@
-def test_create_service_with_initial_price(client):
-    response = client.post(
+def test_create_service_with_initial_price(admin_client):
+    response = admin_client.post(
         "/services/",
         json={
             "name": "Limpieza",
@@ -21,7 +21,7 @@ def test_create_service_with_initial_price(client):
     assert data["prices"][0]["valid_until"] is None
 
 
-def test_duplicate_service_returns_409(client):
+def test_duplicate_service_returns_409(admin_client):
     service_data = {
         "name": "Consulta",
         "description": "Consulta general",
@@ -29,14 +29,14 @@ def test_duplicate_service_returns_409(client):
         "initial_price": 30000
     }
 
-    first_response = client.post(
+    first_response = admin_client.post(
         "/services/",
         json=service_data
     )
 
     assert first_response.status_code == 201
 
-    second_response = client.post(
+    second_response = admin_client.post(
         "/services/",
         json=service_data
     )
@@ -44,8 +44,8 @@ def test_duplicate_service_returns_409(client):
     assert second_response.status_code == 409
 
 
-def test_change_service_price_preserves_history(client):
-    create_response = client.post(
+def test_change_service_price_preserves_history(admin_client):
+    create_response = admin_client.post(
         "/services/",
         json={
             "name": "Conducto",
@@ -59,7 +59,7 @@ def test_change_service_price_preserves_history(client):
 
     service_id = create_response.json()["id"]
 
-    price_response = client.post(
+    price_response = admin_client.post(
         f"/services/{service_id}/prices",
         json={
             "amount": 95000
@@ -90,8 +90,8 @@ def test_change_service_price_preserves_history(client):
     assert old_price["valid_until"] == current_price["valid_from"]
 
 
-def test_same_service_price_returns_409(client):
-    create_response = client.post(
+def test_same_service_price_returns_409(admin_client):
+    create_response = admin_client.post(
         "/services/",
         json={
             "name": "Extraccion",
@@ -105,7 +105,7 @@ def test_same_service_price_returns_409(client):
 
     service_id = create_response.json()["id"]
 
-    response = client.post(
+    response = admin_client.post(
         f"/services/{service_id}/prices",
         json={
             "amount": 70000
@@ -115,8 +115,8 @@ def test_same_service_price_returns_409(client):
     assert response.status_code == 409
 
 
-def test_update_service(client):
-    create_response = client.post(
+def test_update_service(admin_client):
+    create_response = admin_client.post(
         "/services/",
         json={
             "name": "Blanqueamiento",
@@ -130,7 +130,7 @@ def test_update_service(client):
 
     service_id = create_response.json()["id"]
 
-    update_response = client.patch(
+    update_response = admin_client.patch(
         f"/services/{service_id}",
         json={
             "estimated_duration_minutes": 75,
@@ -150,8 +150,8 @@ def test_update_service(client):
     assert data["prices"][0]["amount"] == "100000.00"
 
 
-def test_soft_delete_and_restore_service(client):
-    create_response = client.post(
+def test_soft_delete_and_restore_service(admin_client):
+    create_response = admin_client.post(
         "/services/",
         json={
             "name": "Radiografia",
@@ -165,34 +165,34 @@ def test_soft_delete_and_restore_service(client):
 
     service_id = create_response.json()["id"]
 
-    delete_response = client.delete(
+    delete_response = admin_client.delete(
         f"/services/{service_id}"
     )
 
     assert delete_response.status_code == 200
     assert delete_response.json()["deleted_at"] is not None
 
-    get_response = client.get(
+    get_response = admin_client.get(
         f"/services/{service_id}"
     )
 
     assert get_response.status_code == 404
 
-    restore_response = client.post(
+    restore_response = admin_client.post(
         f"/services/{service_id}/restore"
     )
 
     assert restore_response.status_code == 200
     assert restore_response.json()["deleted_at"] is None
 
-    get_response = client.get(
+    get_response = admin_client.get(
         f"/services/{service_id}"
     )
 
     assert get_response.status_code == 200
 
 
-def test_archived_duplicate_service_returns_409(client):
+def test_archived_duplicate_service_returns_409(admin_client):
     service_data = {
         "name": "Implante",
         "description": "Implante dental",
@@ -200,7 +200,7 @@ def test_archived_duplicate_service_returns_409(client):
         "initial_price": 400000
     }
 
-    create_response = client.post(
+    create_response = admin_client.post(
         "/services/",
         json=service_data
     )
@@ -209,13 +209,13 @@ def test_archived_duplicate_service_returns_409(client):
 
     service_id = create_response.json()["id"]
 
-    delete_response = client.delete(
+    delete_response = admin_client.delete(
         f"/services/{service_id}"
     )
 
     assert delete_response.status_code == 200
 
-    duplicate_response = client.post(
+    duplicate_response = admin_client.post(
         "/services/",
         json=service_data
     )
@@ -228,8 +228,8 @@ def test_archived_duplicate_service_returns_409(client):
     assert detail["service_id"] == service_id
 
 
-def test_invalid_service_data_returns_422(client):
-    response = client.post(
+def test_invalid_service_data_returns_422(admin_client):
+    response = admin_client.post(
         "/services/",
         json={
             "name": "",
@@ -241,7 +241,7 @@ def test_invalid_service_data_returns_422(client):
 
     assert response.status_code == 422
 
-def test_service_search_and_pagination(client):
+def test_service_search_and_pagination(admin_client):
     services = [
         {
             "name": "Consulta",
@@ -264,14 +264,14 @@ def test_service_search_and_pagination(client):
     ]
 
     for service in services:
-        response = client.post(
+        response = admin_client.post(
             "/services/",
             json=service
         )
 
         assert response.status_code == 201
 
-    response = client.get(
+    response = admin_client.get(
         "/services/",
         params={
             "page": 1,
@@ -288,7 +288,7 @@ def test_service_search_and_pagination(client):
     assert data["page_size"] == 2
     assert len(data["items"]) == 2
 
-    search_response = client.get(
+    search_response = admin_client.get(
         "/services/",
         params={
             "q": "limp"

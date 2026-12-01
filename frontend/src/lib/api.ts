@@ -1454,7 +1454,8 @@ export async function deleteTimeOff(
 export type UserRole =
   | "admin"
   | "secretary"
-  | "professional";
+  | "professional"
+  | "patient";
 
 
 export type AppUser = {
@@ -1770,4 +1771,13 @@ export async function patientReminder<T>(token:string,action?:PatientAnswer):Pro
   });
   if(!response.ok)throw new Error(await getApiErrorMessage(response,"No se pudo consultar el turno."));
   return response.json();
+}
+
+export async function clinicalFile(path:string,file?:File):Promise<Blob> {
+  const token=sessionStorage.getItem("odontobot_access_token");
+  if (!token) throw new Error("Ingresá nuevamente.");
+  const response=await fetch(API_URL+path,{method:file?"POST":"GET",headers:getAuthHeaders(token),
+    body:file,cache:"no-store"});
+  if(!response.ok) throw new Error(await getApiErrorMessage(response,"Estudio no disponible."));
+  return response.blob();
 }

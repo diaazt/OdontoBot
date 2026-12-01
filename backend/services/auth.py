@@ -140,6 +140,11 @@ def update_user(
             )
 
     try:
+        if "role" in update_data and update_data["role"] != db_user.role:
+            from clinic_models import ClinicIdentity
+            binding = db.get(ClinicIdentity, user_id)
+            if binding:
+                db.delete(binding)
         db_user = crud.update_user(
             db=db,
             db_user=db_user,

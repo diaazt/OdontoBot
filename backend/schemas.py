@@ -780,6 +780,7 @@ UserRole = Literal[
     "admin",
     "secretary",
     "professional",
+    "patient",
 ]
 
 

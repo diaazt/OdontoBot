@@ -1,7 +1,8 @@
 export type UserRole =
   | "admin"
   | "secretary"
-  | "professional";
+  | "professional"
+  | "patient";
 
 export type CurrentUser = {
   id: number;

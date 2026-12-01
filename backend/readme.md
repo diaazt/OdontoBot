@@ -32,3 +32,13 @@ Aplicá las migraciones con alembic upgrade head y reiniciá la API. El envío e
 Para probar, activá AI Reception en el simulador y prepará en la agenda de prueba un paciente con teléfono internacional, una prestación y un profesional con disponibilidad futura. Desde ese celular pedí un turno, elegí el número de una opción, indicá el nombre y apellido del paciente y respondé «confirmo». Verificá el turno en la agenda y la entrega en WhatsApp. Un teléfono sin ficha única, una solicitud para otra persona y los mensajes multimedia pasan a la bandeja WhatsApp. Allí recepción puede tomar el chat, responder y devolverlo a la IA. Las respuestas de texto vencen al cerrar la ventana de 24 horas desde el último mensaje del paciente. Una entrega incierta se muestra para revisión.
 
 [Configuración de webhooks de Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview)
+
+## Acceso a la ficha odontológica
+
+Una instalación corresponde a un consultorio. Para operar consultorios independientes se deben usar bases PostgreSQL y secretos de autenticación distintos. La aplicación todavía carece de selección de consultorio en una instalación compartida.
+
+Administración crea la cuenta en Usuarios, verifica la identidad del titular y elige su ficha en Accesos. El vínculo es explícito y único. Las cuentas existentes comienzan sin vínculo. Un cambio de rol elimina su vínculo previo. El administrador que también ejerce puede vincular su propia cuenta con su ficha profesional. En Accesos se asigna y revoca el equipo de cada paciente. Un turno por sí solo permite ver ese turno en la agenda profesional; para leer la historia se requiere además pertenecer al equipo.
+
+El odontólogo registra evoluciones y correcciones como entradas fechadas, atribuidas a su identidad profesional. Puede adjuntar imágenes PNG/JPEG de hasta 8 MB y compartirlas individualmente con el paciente. Todo acceso al archivo pasa por autenticación y se comprueba su autorización en ese momento. La revocación limita las consultas futuras al servidor. Los estudios se guardan en PostgreSQL y deben incluirse en las copias de seguridad.
+
+El portal permite consultar turnos propios, confirmarlos, cancelarlos, pedir un cambio o solicitar un nuevo turno a recepción. Un correo de contacto se puede actualizar por separado de la credencial de acceso. Los enlaces de recordatorio conservan su alcance original y no autorizan el acceso a la historia.

@@ -87,6 +87,7 @@ function getRoleLabel(
   role: UserRole
 ) {
   const labels = {
+    patient: "Paciente",
     admin:
       "Administrador",
 
@@ -496,7 +497,8 @@ export default function UsersPage() {
                     Secretaría
                   </SelectItem>
 
-                  <SelectItem value="professional">
+                  <SelectItem value="patient">Paciente</SelectItem>
+                <SelectItem value="professional">
                     Profesional
                   </SelectItem>
 

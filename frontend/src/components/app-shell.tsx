@@ -38,6 +38,8 @@ type NavigationItem = {
 
 
 const navigation: NavigationItem[] = [
+  {label:"Mi consultorio", href:"/consultorio", icon:Stethoscope, roles:["professional","patient","admin"]},
+  {label:"Accesos", href:"/accesos",icon:UserRoundCog,roles:["admin"]},
   { label: "WhatsApp", href: "/whatsapp", icon: CalendarDays, roles: ["admin","secretary"] },
   { label: "Confirmaciones", href: "/confirmaciones", icon: CalendarDays, roles: ["admin","secretary"] },
   { label: "Lista de espera", href: "/espera", icon: CalendarDays, roles: ["admin","secretary"] },
@@ -46,31 +48,31 @@ const navigation: NavigationItem[] = [
     label: "Dashboard",
     href: "/dashboard",
     icon: LayoutDashboard,
-    roles: ["admin", "secretary", "professional"],
+    roles: ["admin", "secretary"],
   },
   {
     label: "Agenda",
     href: "/agenda",
     icon: CalendarDays,
-    roles: ["admin", "secretary", "professional"],
+    roles: ["admin", "secretary"],
   },
   {
     label: "Pacientes",
     href: "/patients",
     icon: Users,
-    roles: ["admin", "secretary", "professional"],
+    roles: ["admin", "secretary"],
   },
   {
     label: "Profesionales",
     href: "/professionals",
     icon: Stethoscope,
-    roles: ["admin", "secretary"],
+    roles: ["admin"],
   },
   {
     label: "Servicios",
     href: "/services",
     icon: Wrench,
-    roles: ["admin", "secretary"],
+    roles: ["admin"],
   },
   {
     label: "Usuarios",
@@ -108,6 +110,11 @@ export default function AppShell({
         const currentUser =
           await getCurrentUser(token);
 
+        if ((currentUser.role==="patient" || currentUser.role==="professional") && pathname!=="/consultorio") {
+          router.replace("/consultorio");
+        }
+        const page = navigation.find(item=>item.href===pathname);
+        if (page && !page.roles.includes(currentUser.role) && currentUser.role==="secretary") router.replace("/dashboard");
         setUser(currentUser);
       } catch {
         sessionStorage.removeItem(
@@ -121,7 +128,7 @@ export default function AppShell({
     }
 
     loadUser();
-  }, [router]);
+  }, [router,pathname]);
 
   function handleLogout() {
     sessionStorage.removeItem(
@@ -145,7 +152,7 @@ export default function AppShell({
     );
   }
 
-  if (!user) {
+  if (!user || ((user.role==="patient" || user.role==="professional") && pathname!=="/consultorio")) {
     return null;
   }
 
@@ -206,7 +213,7 @@ export default function AppShell({
             </div>
 
             {/* AI AREA */}
-            <div className="mt-8">
+            {(user.role==="secretary" || user.role==="admin") && <div className="mt-8">
               <p className="mb-2 px-3 text-xs font-medium uppercase tracking-wider text-zinc-600">
                 Automatización
               </p>
@@ -230,7 +237,7 @@ export default function AppShell({
                   AI
                 </Badge>
               </Link>
-            </div>
+            </div>}
 
           </nav>
 
@@ -281,7 +288,7 @@ export default function AppShell({
                     <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined}
                       className="block rounded px-3 py-2 hover:bg-zinc-100">{item.label}</Link>
                   ))}
-                  <Link href="/ai-reception" className="block px-3 py-2">Recepción inteligente</Link>
+                  {(user.role==="admin"||user.role==="secretary") && <Link href="/ai-reception" className="block px-3 py-2">Recepción inteligente</Link>}
                   <button onClick={handleLogout} className="w-full border-t px-3 py-2 text-left">Cerrar sesión</button>
                 </nav>
               </details>

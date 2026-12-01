@@ -32,10 +32,10 @@ def create_patient(db, number: int = 1):
     return patient
 
 
-def test_create_working_hours(client, db):
+def test_create_working_hours(admin_client, db):
     professional = create_professional(db)
 
-    response = client.post(
+    response = admin_client.post(
         f"/availability/professionals/{professional.id}/working-hours",
         json={
             "weekday": 0,
@@ -55,10 +55,10 @@ def test_create_working_hours(client, db):
     assert data["end_time"] == "13:00:00"
 
 
-def test_reject_overlapping_working_hours(client, db):
+def test_reject_overlapping_working_hours(admin_client, db):
     professional = create_professional(db)
 
-    first_response = client.post(
+    first_response = admin_client.post(
         f"/availability/professionals/{professional.id}/working-hours",
         json={
             "weekday": 0,
@@ -69,7 +69,7 @@ def test_reject_overlapping_working_hours(client, db):
 
     assert first_response.status_code == 201
 
-    second_response = client.post(
+    second_response = admin_client.post(
         f"/availability/professionals/{professional.id}/working-hours",
         json={
             "weekday": 0,
@@ -81,10 +81,10 @@ def test_reject_overlapping_working_hours(client, db):
     assert second_response.status_code == 409
 
 
-def test_allow_consecutive_working_hours(client, db):
+def test_allow_consecutive_working_hours(admin_client, db):
     professional = create_professional(db)
 
-    first_response = client.post(
+    first_response = admin_client.post(
         f"/availability/professionals/{professional.id}/working-hours",
         json={
             "weekday": 0,
@@ -95,7 +95,7 @@ def test_allow_consecutive_working_hours(client, db):
 
     assert first_response.status_code == 201
 
-    second_response = client.post(
+    second_response = admin_client.post(
         f"/availability/professionals/{professional.id}/working-hours",
         json={
             "weekday": 0,
@@ -107,11 +107,11 @@ def test_allow_consecutive_working_hours(client, db):
     assert second_response.status_code == 201
 
 
-def test_time_off_cannot_overlap_appointment(client, db):
+def test_time_off_cannot_overlap_appointment(admin_client, db):
     professional = create_professional(db)
     patient = create_patient(db)
 
-    appointment_response = client.post(
+    appointment_response = admin_client.post(
         "/appointments/",
         json={
             "patient_id": patient.id,
@@ -125,7 +125,7 @@ def test_time_off_cannot_overlap_appointment(client, db):
 
     assert appointment_response.status_code == 201
 
-    response = client.post(
+    response = admin_client.post(
         f"/availability/professionals/{professional.id}/time-off",
         json={
             "start_at": "2026-10-19T10:30:00-03:00",
@@ -138,13 +138,13 @@ def test_time_off_cannot_overlap_appointment(client, db):
 
 
 def test_available_slots_exclude_appointments_and_time_off(
-    client,
+    admin_client,
     db
 ):
     professional = create_professional(db)
     patient = create_patient(db)
 
-    working_hours_response = client.post(
+    working_hours_response = admin_client.post(
         f"/availability/professionals/{professional.id}/working-hours",
         json={
             "weekday": 0,
@@ -155,7 +155,7 @@ def test_available_slots_exclude_appointments_and_time_off(
 
     assert working_hours_response.status_code == 201
 
-    appointment_response = client.post(
+    appointment_response = admin_client.post(
         "/appointments/",
         json={
             "patient_id": patient.id,
@@ -168,7 +168,7 @@ def test_available_slots_exclude_appointments_and_time_off(
 
     assert appointment_response.status_code == 201
 
-    time_off_response = client.post(
+    time_off_response = admin_client.post(
         f"/availability/professionals/{professional.id}/time-off",
         json={
             "start_at": "2026-10-19T12:00:00-03:00",
@@ -179,7 +179,7 @@ def test_available_slots_exclude_appointments_and_time_off(
 
     assert time_off_response.status_code == 201
 
-    response = client.get(
+    response = admin_client.get(
         f"/availability/professionals/{professional.id}/slots",
         params={
             "target_date": "2026-10-19",
@@ -203,10 +203,10 @@ def test_available_slots_exclude_appointments_and_time_off(
     ]
 
 
-def test_no_working_hours_returns_no_slots(client, db):
+def test_no_working_hours_returns_no_slots(admin_client, db):
     professional = create_professional(db)
 
-    response = client.get(
+    response = admin_client.get(
         f"/availability/professionals/{professional.id}/slots",
         params={
             "target_date": "2026-10-19",
@@ -222,7 +222,7 @@ def test_no_working_hours_returns_no_slots(client, db):
 
 
 def test_inactive_professional_cannot_have_working_hours(
-    client,
+    admin_client,
     db
 ):
     professional = create_professional(
@@ -230,7 +230,7 @@ def test_inactive_professional_cannot_have_working_hours(
         active=False
     )
 
-    response = client.post(
+    response = admin_client.post(
         f"/availability/professionals/{professional.id}/working-hours",
         json={
             "weekday": 0,

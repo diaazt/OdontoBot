@@ -1,4 +1,4 @@
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -84,3 +84,6 @@ def require_roles(*allowed_roles: str):
         return current_user
 
     return role_checker
+def catalog_access(request: Request, user=Depends(require_roles("admin", "secretary"))):
+    if request.method not in ("GET", "HEAD") and user.role != "admin":
+        raise HTTPException(403,"La configuración del consultorio requiere administración.")

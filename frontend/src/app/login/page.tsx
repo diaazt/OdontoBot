@@ -8,7 +8,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-import { login } from "@/lib/api";
+import { login, getCurrentUser } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -41,7 +41,8 @@ export default function LoginPage() {
         data.access_token
       );
 
-      router.push("/dashboard");
+      const user = await getCurrentUser(data.access_token);
+      router.push(user.role==="patient" || user.role==="professional" ? "/consultorio" : "/dashboard");
     } catch (error) {
       setError(
         error instanceof Error
