@@ -76,3 +76,14 @@ def test_no_partial_match_for_invented_surname(client, catalogue):
     result = ask(client, "Turno para limpieza mañana con Ana Ríos Inventada")
     assert result["professional_id"] is None
     assert result["needs_clarification"]
+
+
+def test_correct_only_day_keep_doctor_service_period(client,catalogue):
+    first="Limpieza con Ana Ríos el jueves a la tarde"
+    before=ask(client,first)
+    after=ask(client,"Mejor el viernes, pero con la misma doctora",[first])
+    assert before["target_date"] != after["target_date"]
+    assert not after["needs_clarification"]
+    assert after["professional_name"]=="Ana Ríos"
+    assert after["service_name"]=="Limpieza"
+    assert after["time_preference"]=="afternoon"

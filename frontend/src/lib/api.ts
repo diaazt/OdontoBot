@@ -1734,11 +1734,23 @@ export async function interpretAIReception(
 
   return response.json();
 }
-export type ActivityDay = {date:string} & Record<AppointmentStatus,number>;
+export type ActivityDay = {date:string;recovered:number;recovered_attended:number} & Record<AppointmentStatus,number>;
 
 export async function getActivityReport(token:string,start:string,end:string): Promise<{timezone:string;days:ActivityDay[]}> {
   const query = new URLSearchParams({start,end});
   const response = await fetch(API_URL + "/reports/activity?" + query, {headers:getAuthHeaders(token), cache:"no-store"});
   if (!response.ok) throw new Error(await getApiErrorMessage(response,"No se pudo cargar el informe."));
+  return response.json();
+}
+
+export async function receptionRequest<T>(path:string, body?:unknown):Promise<T> {
+  const token=sessionStorage.getItem("odontobot_access_token");
+  if (!token) throw new Error("Ingresá nuevamente al consultorio.");
+  const response=await fetch(API_URL+"/reception"+path,{
+    method:body===undefined?"GET":"POST",cache:"no-store",
+    headers:{...getAuthHeaders(token),"Content-Type":"application/json"},
+    body:body===undefined?undefined:JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(await getApiErrorMessage(response,"No se pudo completar la operación."));
   return response.json();
 }

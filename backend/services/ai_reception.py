@@ -76,7 +76,7 @@ def interpret_message(db, message, history=()):
                                                    normalize(p.first_name+" "+p.last_name))]
         if re.search(r"\b(cualquiera|cualquier profesional|me da igual|sin preferencia|quien tenga lugar)\b",text):
             professional,preference=None,"any"
-        elif names or re.search(r"\b(con|doctor|doctora|dr|dra)\s",text):
+        elif not re.search(r"\b(?:mism[ao]|igual)\s+(?:doctor[a]?|profesional|dentista)\b",text) and (names or re.search(r"\b(con|doctor|doctora|dr|dra)\s",text)):
             professional=names[0] if len(names)==1 else None
             preference="specific" if professional else "unknown"
         has_date,resolved=resolve_date(text,today)

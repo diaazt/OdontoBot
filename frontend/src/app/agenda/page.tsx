@@ -1120,6 +1120,7 @@ function Agenda() {
                                 </div>
 
 
+                                {appointment.status === "cancelled" && !appointment.deleted_at && Date.parse(appointment.start_at) > Date.now() && <a className="mt-2 inline-block font-medium underline" href={"/espera?turno="+appointment.id}>Ver pacientes en espera</a>}
                                 {appointment.reason && (
                                   <p className="mt-3 text-sm text-zinc-500">
                                     {

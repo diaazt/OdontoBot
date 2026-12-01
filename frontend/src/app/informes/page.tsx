@@ -8,6 +8,7 @@ import type { ActivityDay } from "@/lib/api";
 const columns = [
   ["scheduled", "Por confirmar"], ["confirmed", "Confirmados"], ["completed", "Atendidos"],
   ["cancelled", "Cancelados"], ["no_show", "Ausentes"],
+  ["recovered","Huecos cubiertos"], ["recovered_attended","Recuperados y atendidos"],
 ] as const;
 
 function localDate(date: Date) {

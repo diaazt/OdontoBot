@@ -1,3 +1,4 @@
+from datetime import date
 from datetime import datetime, time
 
 from sqlalchemy import Boolean, CheckConstraint, DateTime, String, func, Numeric, ForeignKey, text, Index
@@ -507,3 +508,39 @@ class User(Base):
         server_default=func.now(),
         onupdate=func.now()
     )
+
+class WaitEntry(Base):
+    __tablename__ = "wait_entries"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), index=True)
+    service_id: Mapped[int] = mapped_column(ForeignKey("services.id"))
+    professional_id: Mapped[int | None] = mapped_column(ForeignKey("professionals.id"))
+    from_day: Mapped[date] = mapped_column()
+    until_day: Mapped[date] = mapped_column()
+    earliest: Mapped[time] = mapped_column()
+    latest: Mapped[time] = mapped_column()
+    status: Mapped[str] = mapped_column(String(16), index=True)
+
+
+class WaitOffer(Base):
+    __tablename__ = "wait_offers"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entry_id: Mapped[int] = mapped_column(ForeignKey("wait_entries.id"), index=True)
+    source_id: Mapped[int] = mapped_column(ForeignKey("appointments.id"), index=True)
+    replacement_id: Mapped[int | None] = mapped_column(ForeignKey("appointments.id"))
+    slot_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    professional_id: Mapped[int] = mapped_column(ForeignKey("professionals.id"))
+    status: Mapped[str] = mapped_column(String(16))
+    offered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ReceptionCase(Base):
+    __tablename__ = "reception_cases"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_key: Mapped[str] = mapped_column(String(36), unique=True)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    message: Mapped[str] = mapped_column(String(3000))
+    summary: Mapped[str] = mapped_column(String(2000))
+    question: Mapped[str] = mapped_column(String(2000))
+    resolved: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

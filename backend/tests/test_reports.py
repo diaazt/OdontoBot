@@ -1,4 +1,4 @@
-﻿def test_activity_report_roles(anonymous_client, client):
+def test_activity_report_roles(anonymous_client, client):
     response = client.get("/reports/activity?start=2026-12-01&end=2026-12-31")
     assert response.status_code == 403
 
@@ -22,5 +22,5 @@ def test_activity_report_groups_by_clinic_date(anonymous_client, db):
     result = anonymous_client.get("/reports/activity?start=2026-12-01&end=2026-12-01", headers=headers)
     assert result.status_code == 200
     assert result.json()["days"] == [{"date":"2026-12-01","scheduled":0,"confirmed":0,
-                                    "completed":1,"cancelled":0,"no_show":1}]
+                                    "completed":1,"cancelled":0,"no_show":1,"recovered":0,"recovered_attended":0}]
     assert anonymous_client.get("/reports/activity?start=2026-12-02&end=2026-12-01", headers=headers).status_code == 422

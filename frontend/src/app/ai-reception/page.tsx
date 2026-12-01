@@ -30,6 +30,7 @@ import {
   getPatients,
   getProfessionals,
   interpretAIReception,
+  receptionRequest,
 } from "@/lib/api";
 
 import type {
@@ -395,6 +396,24 @@ function isConfirmationMessage(
 
 
 export default function AIReceptionPage() {
+  const [handoff, setHandoff] = useState<"idle"|"sending"|"sent">("idle");
+  const [caseKey, setCaseKey] = useState("");
+  async function sendToReception() {
+    const latest = [...conversation].reverse().find(turn => turn.role === "user");
+    if (!latest || handoff !== "idle") return;
+    const key = caseKey || crypto.randomUUID();
+    setCaseKey(key);
+    setHandoff("sending");
+    try {
+      await receptionRequest("/cases", {request_key:key, message:latest.content,
+        summary:result?.summary || "Sin datos verificados.",
+        question:result?.clarification_question || conversation.at(-1)?.content || "Revisar el pedido del paciente."});
+      setHandoff("sent");
+    } catch(e) {
+      setHandoff("idle");
+      setError(e instanceof Error ? e.message : "No se pudo registrar la derivación.");
+    }
+  }
   const [
     token,
     setToken,
@@ -601,6 +620,7 @@ export default function AIReceptionPage() {
 
 
   function resetConversation() {
+    setHandoff("idle"); setCaseKey("");
     setMessage("");
     setConversation([]);
     setResult(null);
@@ -901,6 +921,7 @@ export default function AIReceptionPage() {
     }
 
 
+    setHandoff("idle"); setCaseKey("");
     const newUserTurn:
       ConversationTurn = {
         role: "user",
@@ -1207,7 +1228,7 @@ export default function AIReceptionPage() {
     const cleanMessage =
       message.trim();
 
-    if (!cleanMessage || saving || analyzing) {
+    if (!cleanMessage || saving || analyzing || handoff==="sending") {
       return;
     }
 
@@ -1272,7 +1293,7 @@ export default function AIReceptionPage() {
           <Button
             type="button"
             variant="outline"
-            disabled={saving || analyzing}
+            disabled={saving || analyzing || handoff==="sending"}
             onClick={
               resetConversation
             }
@@ -1285,7 +1306,12 @@ export default function AIReceptionPage() {
         </div>
 
 
-        {error && (
+        {conversation.length > 0 && <div className="mb-4 flex items-center gap-3">
+          <Button variant="outline" disabled={analyzing || saving || handoff !== "idle"} onClick={sendToReception}>
+            {handoff === "sent" ? "Derivado a recepción" : handoff === "sending" ? "Registrando…" : "Necesita atención"}
+          </Button>
+          {handoff === "sent" && <span role="status">Caso registrado en la bandeja de recepción.</span>}
+        </div>}        {error && (
           <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             {error}
           </div>

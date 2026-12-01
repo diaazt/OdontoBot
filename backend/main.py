@@ -52,3 +52,6 @@ def readiness(db: Session = Depends(get_db)):
     except SQLAlchemyError:
         raise HTTPException(503, "Database unavailable") from None
     return {"status": "ready"}
+
+from routers import reception_queue
+app.include_router(reception_queue.router)
