@@ -212,56 +212,6 @@ function matchesPreference(
 }
 
 
-function buildConversationInput(
-  turns: ConversationTurn[],
-  previousResult:
-    AIReceptionResult | null
-) {
-  const conversation =
-    turns
-      .map((turn) => {
-        const speaker =
-          turn.role === "user"
-            ? "Paciente"
-            : "Recepción";
-
-        return `${speaker}: ${turn.content}`;
-      })
-      .join("\n");
-
-
-  const previousState =
-    previousResult
-      ? `
-Estado interpretado previamente:
-- intención: ${previousResult.intent}
-- servicio: ${previousResult.service_name ?? "no definido"}
-- service_id: ${previousResult.service_id ?? "null"}
-- preferencia profesional: ${previousResult.professional_preference}
-- profesional: ${previousResult.professional_name ?? "no definido"}
-- professional_id: ${previousResult.professional_id ?? "null"}
-- fecha: ${previousResult.target_date ?? "no definida"}
-- franja: ${previousResult.time_preference}
-`
-      : "";
-
-
-  return `
-Interpretá la solicitud COMPLETA usando toda
-la conversación.
-
-Los mensajes nuevos complementan la información
-anterior salvo que el paciente explícitamente
-corrija algún dato.
-
-${previousState}
-
-Conversación:
-${conversation}
-`.trim();
-}
-
-
 function normalizeText(
   value: string
 ) {
@@ -291,52 +241,12 @@ function findPatientInMessage(
   const normalizedMessage =
     normalizeText(message);
 
-  return patients.find(
-    (patient) => {
-      const fullName =
-        normalizeText(
-          getPatientName(
-            patient
-          )
-        );
-
-      if (
-        fullName &&
-        normalizedMessage.includes(
-          fullName
-        )
-      ) {
-        return true;
-      }
-
-
-      const firstName =
-        normalizeText(
-          patient.first_name ??
-            ""
-        );
-
-      const lastName =
-        normalizeText(
-          patient.last_name ??
-            ""
-        );
-
-
-      return Boolean(
-        firstName &&
-          lastName &&
-          normalizedMessage.includes(
-            firstName
-          ) &&
-          normalizedMessage.includes(
-            lastName
-          )
-      );
-    }
-  );
+  const matches = patients.filter(patient => {
+    const name = normalizeText(getPatientName(patient));
+    return name && (" " + normalizedMessage + " ").includes(" " + name + " ");
+  });
+  return matches.length === 1 ? matches[0] : undefined;
 }
-
 
 function extractPatientNameCandidate(
   message: string
@@ -379,7 +289,7 @@ function findSlotInMessage(
   slots: AIAvailabilitySlot[]
 ) {
   const normalized =
-    normalizeText(message);
+    normalizeText(message.replace(/(\d)\.(\d)/g, "$1:$2"));
 
   let hour: string | null =
     null;
@@ -453,16 +363,9 @@ function findSlotInMessage(
     )}:${minute}`;
 
 
-  return (
-    slots.find(
-      (slot) =>
-        formatTime(
-          slot.start_at
-        ) === requestedTime
-    ) ?? null
-  );
+  const matches = slots.filter(slot => formatTime(slot.start_at) === requestedTime);
+  return matches.length === 1 ? matches[0] : null;
 }
-
 
 function isConfirmationMessage(
   message: string
@@ -471,17 +374,13 @@ function isConfirmationMessage(
     normalizeText(message);
 
   const confirmations = [
-    "si",
     "si confirmo",
     "si confirma",
     "si confirmalo",
     "confirmo",
     "confirmar",
     "confirmalo",
-    "dale",
     "dale confirmalo",
-    "ok",
-    "esta bien",
     "reservalo",
     "reservala",
   ];
@@ -632,6 +531,7 @@ export default function AIReceptionPage() {
         );
 
       } catch {
+        setError("No se pudieron cargar los pacientes y profesionales. Actualizá la página antes de reservar.");
         setPatients([]);
         setProfessionals([]);
       }
@@ -906,6 +806,15 @@ export default function AIReceptionPage() {
 
 
     try {
+      if (Date.parse(slot.start_at) <= Date.now()) throw new Error("El horario ya pasó. Buscá una nueva opción.");
+      const current = await getAvailability(token, {
+        professionalId: slot.professional_id, date: result.target_date!,
+        durationMinutes: result.duration_minutes!, slotStepMinutes: 30,
+      });
+      if (!current.slots.some(item => Date.parse(item.start_at) === Date.parse(slot.start_at)
+          && Date.parse(item.end_at) === Date.parse(slot.end_at))) {
+        throw new Error("El horario ya no está disponible. Volvé a consultar la agenda.");
+      }
       await createAppointment(
         token,
         {
@@ -966,6 +875,9 @@ export default function AIReceptionPage() {
       setSelectedSlot(null);
 
     } catch (error) {
+      setSelectedSlot(null);
+      setSlots([]);
+      setAvailabilityChecked(false);
       setError(
         error instanceof Error
           ? error.message
@@ -1064,188 +976,43 @@ export default function AIReceptionPage() {
         );
 
 
-      const nextPatient =
-        patientFromMessage ??
-        selectedPatient;
-
-
-      const nextSlot =
-        slotFromMessage ??
-        selectedSlot;
-
-
-      if (patientFromMessage) {
-        setPatientId(
-          String(
-            patientFromMessage.id
-          )
-        );
-      }
-
-
-      if (slotFromMessage) {
-        setSelectedSlot(
-          slotFromMessage
-        );
-      }
-
-
-      if (
-        patientNameCandidate &&
-        !patientFromMessage
-      ) {
-        let response =
-          `No encontré un paciente registrado como ${patientNameCandidate}.`;
-
-
-        if (nextSlot) {
-          response +=
-            ` El horario de las ${formatTime(
-              nextSlot.start_at
-            )} con ${nextSlot.professional_name} está disponible. ¿A nombre de qué paciente registrado hago la reserva?`;
+      const timeOnly = /^(?:a las? )?\d{1,2}(?:[:.]\d{2})?(?:\s*(?:h|hs|horas?))?[.!]?$/i.test(cleanMessage.trim());
+      const nameOnly = patientFromMessage && normalizeText(cleanMessage).replace(
+        /^(?:a nombre de|me llamo|soy) /, ""
+      ) === normalizeText(getPatientName(patientFromMessage));
+      if (timeOnly || nameOnly || patientNameCandidate) {
+        let reply: string;
+        if (timeOnly && !slotFromMessage) {
+          setSelectedSlot(null);
+          reply = "Ese horario no identifica una opción única. Elegí el horario y el profesional en la lista.";
+        } else if (!timeOnly && !nameOnly) {
+          setPatientId("");
+          reply = "Necesito identificar al paciente sin dudas. Seleccionalo en la lista.";
         } else {
-          response +=
-            " ¿A nombre de qué paciente registrado hago la reserva?";
+          if (timeOnly && slotFromMessage) setSelectedSlot(slotFromMessage);
+          if (nameOnly && patientFromMessage) setPatientId(String(patientFromMessage.id));
+          const patient = nameOnly ? patientFromMessage : selectedPatient;
+          const slot = timeOnly ? slotFromMessage : selectedSlot;
+          reply = patient && slot
+            ? `¿Reservo ${result.service_name} para ${getPatientName(patient)} el ${formatDate(result.target_date!)} a las ${formatTime(slot.start_at)} con ${slot.professional_name}? Respondé «confirmo» para reservar.`
+            : patient ? "Elegí uno de los horarios disponibles." : "Seleccioná el paciente registrado para continuar.";
         }
-
-
-        setConversation(
-          (
-            currentConversation
-          ) => [
-            ...currentConversation,
-
-            {
-              role:
-                "assistant",
-
-              content:
-                response,
-            },
-          ]
-        );
-
+        setConversation(current => [...current, {role:"assistant", content:reply}]);
         return;
       }
-
-
-      if (
-        nextPatient &&
-        nextSlot
-      ) {
-        setConversation(
-          (
-            currentConversation
-          ) => [
-            ...currentConversation,
-
-            {
-              role:
-                "assistant",
-
-              content:
-                `Perfecto. Tengo a ${getPatientName(
-                  nextPatient
-                )} para ${
-                  result.service_name ??
-                  "el turno"
-                } con ${
-                  nextSlot
-                    .professional_name
-                } ${
-                  result.target_date
-                    ? `el ${formatDate(
-                        result.target_date
-                      )}`
-                    : ""
-                } a las ${formatTime(
-                  nextSlot.start_at
-                )}. ¿Confirmo el turno?`,
-            },
-          ]
-        );
-
+      if (/^(ok|dale|s[ií]|est[aá] bien)[.!]?$/i.test(cleanMessage.trim())) {
+        setConversation(current => [...current, {role:"assistant", content:
+          selectedPatient && selectedSlot ? "Para reservar el turno seleccionado, respondé «confirmo»." : "Primero elegí el paciente y el horario."}]);
         return;
       }
-
-
-      if (
-        nextSlot &&
-        !nextPatient
-      ) {
-        setConversation(
-          (
-            currentConversation
-          ) => [
-            ...currentConversation,
-
-            {
-              role:
-                "assistant",
-
-              content:
-                `Perfecto, las ${formatTime(
-                  nextSlot.start_at
-                )} con ${nextSlot.professional_name} están disponibles. ¿A nombre de qué paciente registrado hago la reserva?`,
-            },
-          ]
-        );
-
-        return;
-      }
-
-
-      if (
-        nextPatient &&
-        !nextSlot
-      ) {
-        setConversation(
-          (
-            currentConversation
-          ) => [
-            ...currentConversation,
-
-            {
-              role:
-                "assistant",
-
-              content:
-                `Perfecto, ya tengo a ${getPatientName(
-                  nextPatient
-                )}. ¿Qué horario de los disponibles preferís?`,
-            },
-          ]
-        );
-
-        return;
-      }
-
-
-      setConversation(
-        (
-          currentConversation
-        ) => [
-          ...currentConversation,
-
-          {
-            role:
-              "assistant",
-
-            content:
-              "¿Qué horario de los disponibles preferís y a nombre de qué paciente registrado hago la reserva?",
-          },
-        ]
-      );
-
-      return;
     }
 
-
-    // -----------------------------
     // NORMAL AI INTERPRETATION
     // -----------------------------
 
     setAnalyzing(true);
+    setPatientId("");
+    setResult(null);
 
     setSlots([]);
     setSelectedSlot(null);
@@ -1260,19 +1027,9 @@ export default function AIReceptionPage() {
 
 
     try {
-      const aiInput =
-        buildConversationInput(
-          nextConversation,
-          result
-        );
-
-
-      const interpretation =
-        await interpretAIReception(
-          token,
-          aiInput
-        );
-
+      const history = (bookingSuccess ? [] : conversation)
+        .filter(turn => turn.role === "user").slice(-12).map(turn => turn.content);
+      const interpretation = await interpretAIReception(token, cleanMessage, history);
 
       setResult(
         interpretation
@@ -1346,9 +1103,8 @@ export default function AIReceptionPage() {
         );
 
 
-      setSlots(
-        availability
-      );
+      const future = availability.filter(slot => Date.parse(slot.start_at) > Date.now());
+      setSlots(future);
 
       setAvailabilityChecked(
         true
@@ -1356,7 +1112,7 @@ export default function AIReceptionPage() {
 
 
       const matchingSlots =
-        availability.filter(
+        future.filter(
           (slot) =>
             matchesPreference(
               slot,
@@ -1388,13 +1144,13 @@ export default function AIReceptionPage() {
                 "assistant",
 
               content:
-                `Encontré ${matchingSlots.length} horarios disponibles${professionalText}. ¿Qué horario preferís y a nombre de qué paciente hago la reserva?`,
+                `Encontré ${matchingSlots.length} horarios disponibles${professionalText}. Opciones: ${matchingSlots.slice(0, 3).map(slot => formatTime(slot.start_at) + " con " + slot.professional_name).join(", ")}. Elegí un horario de la lista.`,
             },
           ]
         );
 
       } else if (
-        availability.length > 0
+        future.length > 0
       ) {
         setConversation(
           (
@@ -1451,7 +1207,7 @@ export default function AIReceptionPage() {
     const cleanMessage =
       message.trim();
 
-    if (!cleanMessage) {
+    if (!cleanMessage || saving || analyzing) {
       return;
     }
 
@@ -1516,6 +1272,7 @@ export default function AIReceptionPage() {
           <Button
             type="button"
             variant="outline"
+            disabled={saving || analyzing}
             onClick={
               resetConversation
             }
@@ -2240,21 +1997,7 @@ export default function AIReceptionPage() {
                     </div>
 
 
-                    <div className="flex items-center justify-between border-t border-white/10 pt-5">
 
-                      <span className="text-sm text-zinc-500">
-                        Confianza
-                      </span>
-
-                      <span className="text-sm font-medium">
-                        {Math.round(
-                          result.confidence *
-                            100
-                        )}
-                        %
-                      </span>
-
-                    </div>
 
                   </div>
                 )}

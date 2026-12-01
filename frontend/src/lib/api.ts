@@ -1698,7 +1698,8 @@ export type AIReceptionResult = {
 
 export async function interpretAIReception(
   token: string,
-  message: string
+  message: string,
+  history: string[] = []
 ): Promise<AIReceptionResult> {
   const response =
     await fetch(
@@ -1717,7 +1718,7 @@ export async function interpretAIReception(
 
         body:
           JSON.stringify({
-            message,
+            message, history,
           }),
       }
     );

@@ -1,7 +1,7 @@
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 
 AIIntent = Literal[
@@ -29,7 +29,8 @@ ProfessionalPreference = Literal[
 
 
 class AIReceptionRequest(BaseModel):
-    message: str = Field(
+    history: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=3000)]] = Field(default_factory=list, max_length=12)
+    message: Annotated[str, StringConstraints(strip_whitespace=True)] = Field(
         min_length=1,
         max_length=3000
     )

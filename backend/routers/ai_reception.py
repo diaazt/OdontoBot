@@ -41,29 +41,4 @@ def interpret_message(
         )
     ),
 ):
-    try:
-        return (
-            ai_reception_service
-            .interpret_message(
-                db=db,
-                message=request.message
-            )
-        )
-
-    except (
-        ai_reception_service
-        .AIConfigurationError
-    ) as exc:
-        raise HTTPException(
-            status_code=503,
-            detail=str(exc)
-        )
-
-    except (
-        ai_reception_service
-        .AIProviderError
-    ) as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=str(exc)
-        )
+    return ai_reception_service.interpret_message(db, request.message, request.history)
