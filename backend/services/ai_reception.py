@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from ai_schemas import AIReceptionResponse
 from config import settings
-from models import Professional, Service
+from models import Professional, Service, ServicePrice
 
 
 def normalize(text):
@@ -101,6 +101,15 @@ def interpret_message(db, message, history=()):
                "cancel_appointment":"Para cancelar un turno existente, usá la agenda o contactá a recepción. El turno sigue sin cambios.",
                "reschedule_appointment":"Para reprogramar un turno existente, usá la agenda o contactá a recepción. El turno sigue sin cambios."}
     question=questions.get(intent)
+    if intent == "other" and len(candidates) == 1 and re.search(r"\b(precio|cuesta|cuanto sale|costo|obra social|cobertura)\b", text):
+        instant = datetime.now(ZoneInfo(settings.clinic_timezone))
+        prices = db.scalars(select(ServicePrice.amount).where(
+            ServicePrice.service_id == candidates[0].id, ServicePrice.valid_from <= instant,
+            (ServicePrice.valid_until.is_(None)) | (ServicePrice.valid_until > instant))).all()
+        if len(prices) == 1:
+            amount = format(prices[0], ",.2f").translate(str.maketrans(".,", ",."))
+            question = f"El precio de lista registrado para {candidates[0].name} es ${amount}. Para verificar cobertura y el importe a tu cargo, contactá a recepción."
+
     if intent=="book_appointment":
         if not service:
             options=", ".join(s.name for s in services[:6])

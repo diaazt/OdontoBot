@@ -567,3 +567,11 @@ class AppointmentEvent(Base):
     actor: Mapped[str] = mapped_column(String(320))
     detail: Mapped[str] = mapped_column(String(500))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True),server_default=func.now())
+
+
+class ReceptionActivation(Base):
+    __tablename__ = "reception_activation"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    version: Mapped[str] = mapped_column(String(64))
+    enabled: Mapped[bool] = mapped_column(Boolean)
+    report: Mapped[str] = mapped_column()

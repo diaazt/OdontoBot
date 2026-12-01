@@ -1744,9 +1744,13 @@ export async function getActivityReport(token:string,start:string,end:string): P
 }
 
 export async function receptionRequest<T>(path:string, body?:unknown):Promise<T> {
+  return staffRequest<T>("/reception"+path,body);
+}
+
+export async function staffRequest<T>(path:string, body?:unknown):Promise<T> {
   const token=sessionStorage.getItem("odontobot_access_token");
   if (!token) throw new Error("Ingresá nuevamente al consultorio.");
-  const response=await fetch(API_URL+"/reception"+path,{
+  const response=await fetch(API_URL+path,{
     method:body===undefined?"GET":"POST",cache:"no-store",
     headers:{...getAuthHeaders(token),"Content-Type":"application/json"},
     body:body===undefined?undefined:JSON.stringify(body),

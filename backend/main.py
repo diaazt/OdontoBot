@@ -58,3 +58,6 @@ app.include_router(reception_queue.router)
 
 from routers import reminders
 app.include_router(reminders.router)
+
+from routers import reception_simulator
+app.include_router(reception_simulator.router)

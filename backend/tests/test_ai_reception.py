@@ -5,6 +5,14 @@ from services.ai_reception import resolve_date, normalize
 from sqlalchemy import select, func
 
 
+@pytest.fixture(autouse=True)
+def activated(db):
+    from models import ReceptionActivation
+    from routers.reception_simulator import VERSION
+    db.add(ReceptionActivation(id=1, enabled=True, version=VERSION, report="[]"))
+    db.flush()
+
+
 @pytest.fixture
 def catalogue(db):
     db.add_all([Service(name="Limpieza", estimated_duration_minutes=30),

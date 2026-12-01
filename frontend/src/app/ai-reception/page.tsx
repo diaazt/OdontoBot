@@ -25,12 +25,11 @@ import {
 import AppShell from "@/components/app-shell";
 
 import {
-  createAppointment,
+  staffRequest,
   getAvailability,
   getPatients,
   getProfessionals,
   interpretAIReception,
-  receptionRequest,
 } from "@/lib/api";
 
 import type {
@@ -405,7 +404,7 @@ export default function AIReceptionPage() {
     setCaseKey(key);
     setHandoff("sending");
     try {
-      await receptionRequest("/cases", {request_key:key, message:latest.content,
+      await staffRequest("/ai-reception/handoff", {request_key:key, message:latest.content,
         summary:result?.summary || "Sin datos verificados.",
         question:result?.clarification_question || conversation.at(-1)?.content || "Revisar el pedido del paciente."});
       setHandoff("sent");
@@ -835,8 +834,7 @@ export default function AIReceptionPage() {
           && Date.parse(item.end_at) === Date.parse(slot.end_at))) {
         throw new Error("El horario ya no está disponible. Volvé a consultar la agenda.");
       }
-      await createAppointment(
-        token,
+      const receipt = await staffRequest<{reply:string}>("/ai-reception/reserve",
         {
           patient_id:
             patient.id,
@@ -877,7 +875,7 @@ export default function AIReceptionPage() {
             role: "assistant",
 
             content:
-              `Listo. El turno quedó reservado para ${getPatientName(
+              `${receipt.reply} Paciente: ${getPatientName(
                 patient
               )} con ${slot.professional_name} a las ${formatTime(
                 slot.start_at
@@ -1285,6 +1283,7 @@ export default function AIReceptionPage() {
               Conversá como lo haría un paciente.
               OdontoBot completa los datos y consulta
               la agenda real antes de reservar.
+              <Link href="/ai-reception/simulador" className="ml-2 font-medium text-violet-700 underline">Abrir simulador de conversaciones</Link>
             </p>
 
           </div>

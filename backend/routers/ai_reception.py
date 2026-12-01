@@ -7,6 +7,7 @@ from fastapi import (
 from sqlalchemy.orm import Session
 
 import ai_schemas
+from routers.reception_simulator import require_activation
 
 from auth_dependencies import require_roles
 from database import get_db
@@ -24,6 +25,7 @@ router = APIRouter(
 
 @router.post(
     "/interpret",
+    dependencies=[Depends(require_activation)],
     response_model=ai_schemas.AIReceptionResponse
 )
 def interpret_message(
