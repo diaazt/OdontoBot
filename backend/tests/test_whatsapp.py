@@ -126,3 +126,12 @@ def test_unknown_delivery_and_expired_window(clinic,db):
     db.commit()
     assert dispatch_one(factory,post)
     assert post.call_count==1
+
+
+def test_booking_demo_isolated(client, db):
+    for _ in range(2):
+        response = client.post("/reception/whatsapp-demo")
+        assert response.status_code == 200
+        assert [r["bookings"] for r in response.json()["turns"]] == [0, 0, 0, 1, 1]
+    for model in (Appointment, WhatsAppTurn, WhatsAppChat, Patient):
+        assert db.scalar(select(func.count()).select_from(model)) == 0
