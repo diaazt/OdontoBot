@@ -251,6 +251,7 @@ class ServicePrice(Base):
     )
 
 class Appointment(Base):
+    reminder_revision: Mapped[int] = mapped_column(default=1, server_default=text("1"))
     __tablename__ = "appointments"
 
     __table_args__ = (
@@ -544,3 +545,25 @@ class ReceptionCase(Base):
     question: Mapped[str] = mapped_column(String(2000))
     resolved: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Reminder(Base):
+    __tablename__ = "reminders"
+    appointment_id: Mapped[int] = mapped_column(ForeignKey("appointments.id"), primary_key=True)
+    revision: Mapped[int]
+    nonce: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    claimed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    answer: Mapped[str | None] = mapped_column(String(20))
+    call_needed: Mapped[bool] = mapped_column(default=False)
+
+
+class AppointmentEvent(Base):
+    __tablename__ = "appointment_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    appointment_id: Mapped[int] = mapped_column(ForeignKey("appointments.id"), index=True)
+    actor: Mapped[str] = mapped_column(String(320))
+    detail: Mapped[str] = mapped_column(String(500))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True),server_default=func.now())

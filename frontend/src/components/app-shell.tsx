@@ -38,6 +38,7 @@ type NavigationItem = {
 
 
 const navigation: NavigationItem[] = [
+  { label: "Confirmaciones", href: "/confirmaciones", icon: CalendarDays, roles: ["admin","secretary"] },
   { label: "Lista de espera", href: "/espera", icon: CalendarDays, roles: ["admin","secretary"] },
   { label: "Informes", href: "/informes", icon: ChartColumn, roles: ["admin"] },
   {

@@ -250,6 +250,7 @@ function Agenda() {
     useState<Service[]>([]);
 
   const params = useSearchParams();
+  const linkedDay = params.get("dia");
   const agendaFilter = filters.find(([key]) => key === params.get("estado"))?.[0] ?? "all";
 
   function setAgendaFilter(value: AgendaFilter) {
@@ -333,10 +334,8 @@ function Agenda() {
 
 
   useEffect(() => {
-    setSelectedDate(
-      new Date()
-    );
-  }, []);
+    setSelectedDate(linkedDay && /^\d{4}-\d{2}-\d{2}$/.test(linkedDay) ? new Date(linkedDay+"T12:00:00") : new Date());
+  }, [linkedDay]);
 
 
   useEffect(() => {
@@ -367,6 +366,19 @@ function Agenda() {
   }, [selectedDate, refreshKey]);
 
 
+  const requestedTurn = params.get("reprogramar");
+  useEffect(() => {
+    if (!requestedTurn || !selectedDate || getDateKey(selectedDate) !== linkedDay) return;
+    const target = appointments.find(item => String(item.id) === requestedTurn &&
+      !item.deleted_at && ["scheduled","confirmed"].includes(item.status) &&
+      getDateKey(new Date(item.start_at)) === linkedDay);
+    if (!target) return;
+    setAppointmentToReschedule(target);
+    setRescheduleOpen(true);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("reprogramar");
+    window.history.replaceState(null,"",url);
+  }, [requestedTurn, appointments, selectedDate, linkedDay]);
   async function handleStatusChange(
     appointment: Appointment,
     status: AppointmentStatus

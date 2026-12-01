@@ -1754,3 +1754,16 @@ export async function receptionRequest<T>(path:string, body?:unknown):Promise<T>
   if (!response.ok) throw new Error(await getApiErrorMessage(response,"No se pudo completar la operación."));
   return response.json();
 }
+
+export type PatientAnswer="confirm"|"change"|"cancel";
+export type PatientPreview={start:string;professional:string;timezone:string;answer:PatientAnswer|null;cancelled:boolean};
+
+export async function patientReminder<T>(token:string,action?:PatientAnswer):Promise<T>{
+  const response=await fetch(API_URL+"/patient-reminder",{
+    method:action?"POST":"GET",cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",
+    headers:{"X-Reminder":token,...(action?{"Content-Type":"application/json"}:{})},
+    body:action?JSON.stringify({action}):undefined,
+  });
+  if(!response.ok)throw new Error(await getApiErrorMessage(response,"No se pudo consultar el turno."));
+  return response.json();
+}

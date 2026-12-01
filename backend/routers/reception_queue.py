@@ -12,6 +12,7 @@ import crud
 from auth_dependencies import require_roles
 from config import settings
 from database import get_db
+from services.appointment_history import record
 from models import Appointment, Patient, Professional, ReceptionCase, Service, WaitEntry, WaitOffer
 
 staff = Depends(require_roles("admin", "secretary"))
@@ -136,7 +137,9 @@ def offer(entry_id:int,source_id:int,db: Session=Depends(get_db)):
     old=db.scalar(select(WaitOffer).where(WaitOffer.source_id==source_id,WaitOffer.entry_id==entry_id,WaitOffer.status=="offered"))
     if old: return {"id":old.id}
     row=WaitOffer(source_id=source_id,entry_id=entry_id,status="offered",slot_start=source.start_at,professional_id=source.professional_id)
-    db.add(row);db.commit()
+    db.add(row)
+    record(db,source.id,"Registró una oferta a la lista de espera")
+    db.commit()
     return {"id":row.id}
 
 
@@ -165,6 +168,8 @@ def accept(offer_id:int,data:Acceptance,db:Session=Depends(get_db)):
     db.flush()
     row.replacement_id=booking.id
     row.status="accepted"
+    record(db,source.id,"Hueco cubierto con el turno #" + str(booking.id))
+    record(db,booking.id,"Oferta aceptada para el hueco del turno #" + str(source.id))
     entry.status="fulfilled"
     db.commit()
     return {"appointment_id":booking.id}

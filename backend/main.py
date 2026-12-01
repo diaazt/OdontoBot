@@ -55,3 +55,6 @@ def readiness(db: Session = Depends(get_db)):
 
 from routers import reception_queue
 app.include_router(reception_queue.router)
+
+from routers import reminders
+app.include_router(reminders.router)

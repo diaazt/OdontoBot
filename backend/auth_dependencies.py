@@ -68,6 +68,7 @@ def get_current_user(
             detail="User account is inactive."
         )
 
+    db.info["actor"] = user.email
     return user
 
 def require_roles(*allowed_roles: str):
