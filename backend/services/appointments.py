@@ -22,6 +22,12 @@ class AppointmentConflictError(Exception):
 class AppointmentInvalidPeriodError(Exception):
     pass
 
+def check_time_off(db, professional_id, start_at, end_at):
+    crud.lock_professional_schedule(db, professional_id)
+    if crud.find_overlapping_time_off(db, professional_id, start_at, end_at) is not None:
+        raise AppointmentConflictError("El profesional tiene una ausencia en ese horario.")
+
+
 def create_appointment(
     db: Session,
     appointment: schemas.AppointmentCreate
@@ -57,6 +63,7 @@ def create_appointment(
                 "Service does not exist or is not active."
             )
 
+    check_time_off(db, appointment.professional_id, appointment.start_at, appointment.end_at)
     overlap = crud.find_overlapping_appointment(
         db=db,
         professional_id=appointment.professional_id,
@@ -146,6 +153,7 @@ def restore_appointment(
         "cancelled",
         "no_show"
     ]:
+        check_time_off(db, db_appointment.professional_id, db_appointment.start_at, db_appointment.end_at)
         overlap = crud.find_overlapping_appointment(
             db=db,
             professional_id=db_appointment.professional_id,
@@ -180,7 +188,7 @@ def update_appointment(
 ):
     db_appointment = crud.get_appointment(
         db,
-        appointment_id
+        appointment_id, for_update=True
     )
 
     if db_appointment is None:
@@ -260,6 +268,7 @@ def update_appointment(
         "cancelled",
         "no_show"
     ]:
+        check_time_off(db, new_professional_id, new_start_at, new_end_at)
         overlap = crud.find_overlapping_appointment(
             db=db,
             professional_id=new_professional_id,

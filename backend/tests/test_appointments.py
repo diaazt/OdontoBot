@@ -330,4 +330,20 @@ def test_filter_appointments_by_professional(
     assert (
         data["items"][0]["professional_id"]
         == professional_1.id
-    )                                                                                                                                                                                                                                               
+    )
+
+def test_absence_blocks_new_and_rescheduled_appointments(client, db):
+    patient = create_patient(db)
+    professional = create_professional(db)
+    payload = appointment_payload(patient.id, professional.id)
+    absence = client.post(f"/availability/professionals/{professional.id}/time-off",
+                          json={"start_at": payload["start_at"], "end_at": payload["end_at"]})
+    assert absence.status_code == 201
+    assert client.post("/appointments/", json=payload).status_code == 409
+    later = appointment_payload(patient.id, professional.id, "2026-10-21T15:00:00-03:00",
+                                "2026-10-21T16:00:00-03:00")
+    created = client.post("/appointments/", json=later)
+    assert created.status_code == 201
+    changed = client.patch(f"/appointments/{created.json()['id']}", json={
+        "start_at": payload["start_at"], "end_at": payload["end_at"]})
+    assert changed.status_code == 409

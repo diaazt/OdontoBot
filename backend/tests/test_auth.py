@@ -24,11 +24,11 @@ def create_user(
 
 
 def login(
-    client,
+    anonymous_client,
     email: str,
     password: str
 ):
-    return client.post(
+    return anonymous_client.post(
         "/auth/login",
         json={
             "email": email,
@@ -37,7 +37,7 @@ def login(
     )
 
 
-def test_login_returns_access_token(client, db):
+def test_login_returns_access_token(anonymous_client, db):
     create_user(
         db,
         email="admin@test.com",
@@ -46,7 +46,7 @@ def test_login_returns_access_token(client, db):
     )
 
     response = login(
-        client,
+        anonymous_client,
         "admin@test.com",
         "Password123!"
     )
@@ -59,7 +59,7 @@ def test_login_returns_access_token(client, db):
     assert data["token_type"] == "bearer"
 
 
-def test_login_rejects_invalid_password(client, db):
+def test_login_rejects_invalid_password(anonymous_client, db):
     create_user(
         db,
         email="admin@test.com",
@@ -67,7 +67,7 @@ def test_login_rejects_invalid_password(client, db):
     )
 
     response = login(
-        client,
+        anonymous_client,
         "admin@test.com",
         "Incorrect123!"
     )
@@ -75,15 +75,15 @@ def test_login_rejects_invalid_password(client, db):
     assert response.status_code == 401
 
 
-def test_auth_me_requires_token(client):
-    response = client.get(
+def test_auth_me_requires_token(anonymous_client):
+    response = anonymous_client.get(
         "/auth/me"
     )
 
     assert response.status_code == 401
 
 
-def test_auth_me_returns_current_user(client, db):
+def test_auth_me_returns_current_user(anonymous_client, db):
     user = create_user(
         db,
         email="admin@test.com",
@@ -92,14 +92,14 @@ def test_auth_me_returns_current_user(client, db):
     )
 
     login_response = login(
-        client,
+        anonymous_client,
         user.email,
         "Password123!"
     )
 
     token = login_response.json()["access_token"]
 
-    response = client.get(
+    response = anonymous_client.get(
         "/auth/me",
         headers={
             "Authorization": f"Bearer {token}"
@@ -115,7 +115,7 @@ def test_auth_me_returns_current_user(client, db):
     assert data["role"] == "admin"
 
 
-def test_admin_can_create_user(client, db):
+def test_admin_can_create_user(anonymous_client, db):
     admin = create_user(
         db,
         email="admin@test.com",
@@ -124,14 +124,14 @@ def test_admin_can_create_user(client, db):
     )
 
     login_response = login(
-        client,
+        anonymous_client,
         admin.email,
         "Password123!"
     )
 
     token = login_response.json()["access_token"]
 
-    response = client.post(
+    response = anonymous_client.post(
         "/users/",
         headers={
             "Authorization": f"Bearer {token}"
@@ -147,7 +147,7 @@ def test_admin_can_create_user(client, db):
     assert response.json()["role"] == "secretary"
 
 
-def test_secretary_cannot_create_user(client, db):
+def test_secretary_cannot_create_user(anonymous_client, db):
     secretary = create_user(
         db,
         email="secretary@test.com",
@@ -156,14 +156,14 @@ def test_secretary_cannot_create_user(client, db):
     )
 
     login_response = login(
-        client,
+        anonymous_client,
         secretary.email,
         "Password123!"
     )
 
     token = login_response.json()["access_token"]
 
-    response = client.post(
+    response = anonymous_client.post(
         "/users/",
         headers={
             "Authorization": f"Bearer {token}"

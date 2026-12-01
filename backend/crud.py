@@ -880,7 +880,8 @@ def create_appointment(
 
 def get_appointment(
     db: Session,
-    appointment_id: int
+    appointment_id: int,
+    *, for_update: bool = False
 ):
     statement = (
         select(models.Appointment)
@@ -890,7 +891,16 @@ def get_appointment(
         )
     )
 
+    if for_update:
+        statement = statement.with_for_update()
     return db.scalar(statement)
+
+def lock_professional_schedule(db: Session, professional_id: int):
+    """Serialize calendar edits until this transaction commits or rolls back."""
+    db.scalar(select(models.Professional.id).where(
+        models.Professional.id == professional_id
+    ).with_for_update())
+
 
 def find_overlapping_appointment(
     db: Session,

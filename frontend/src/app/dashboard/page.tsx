@@ -23,6 +23,7 @@ import AppShell from "@/components/app-shell";
 
 import {
   getAppointments,
+  getDayAppointments,
   getPatients,
   getProfessionals,
   getServices,
@@ -197,6 +198,7 @@ function getStatusClass(
 
 
 export default function DashboardPage() {
+  const [futureRows, setFutureRows] = useState<Appointment[]>([]);
   const [
     appointments,
     setAppointments,
@@ -266,19 +268,15 @@ export default function DashboardPage() {
 
       try {
         const [
-          appointmentsData,
+          appointmentsData, scheduledUpcoming, confirmedUpcoming,
           patientsData,
           professionalsData,
           servicesData,
         ] =
           await Promise.all([
-            getAppointments(
-              token,
-              {
-                pageSize: 100,
-              }
-            ),
-
+            getDayAppointments(token, currentDate),
+            getAppointments(token, { status: "scheduled", startFrom: currentDate.toISOString(), pageSize: 6 }),
+            getAppointments(token, { status: "confirmed", startFrom: currentDate.toISOString(), pageSize: 6 }),
             getPatients(
               token,
               {
@@ -301,6 +299,7 @@ export default function DashboardPage() {
             ),
           ]);
 
+        setFutureRows([...scheduledUpcoming, ...confirmedUpcoming]);
         setAppointments(
           appointmentsData
         );
@@ -521,7 +520,7 @@ export default function DashboardPage() {
         return [];
       }
 
-      return appointments
+      return futureRows
         .filter(
           (appointment) =>
             new Date(
@@ -546,7 +545,7 @@ export default function DashboardPage() {
         )
         .slice(0, 6);
     }, [
-      appointments,
+      futureRows,
       now,
     ]);
 
@@ -936,7 +935,7 @@ export default function DashboardPage() {
 
             <CardContent className="space-y-3">
 
-              <div className="flex items-center justify-between rounded-xl border border-zinc-200 p-4">
+              <Link href="/agenda?estado=scheduled" className="hover:bg-zinc-50 flex items-center justify-between rounded-xl border border-zinc-200 p-4">
 
                 <div className="flex items-center gap-3">
 
@@ -966,7 +965,7 @@ export default function DashboardPage() {
                     : scheduledToday}
                 </span>
 
-              </div>
+              </Link>
 
 
               <div className="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50/40 p-4">

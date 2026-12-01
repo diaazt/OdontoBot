@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     database_user: str
     database_password: str
 
+    cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     clinic_timezone: str = "America/Argentina/Buenos_Aires"
     
     auth_secret_key: str

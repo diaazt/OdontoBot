@@ -1,7 +1,13 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+from config import settings
+from database import get_db
+from auth_dependencies import get_current_user
 from routers import appointments, auth, availability, patients, professionals, services, users
 from fastapi.middleware.cors import CORSMiddleware
-from routers import ai_reception
+from routers import ai_reception, reports
 
 app = FastAPI(
     title="OdontoBot API",
@@ -10,23 +16,19 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-app.include_router(patients.router)
-app.include_router(professionals.router)
-app.include_router(services.router)
-app.include_router(appointments.router)
-app.include_router(availability.router)
+for clinical_router in (patients.router, professionals.router, services.router,
+                        appointments.router, availability.router):
+    app.include_router(clinical_router, dependencies=[Depends(get_current_user)])
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(ai_reception.router)
+app.include_router(reports.router)
 
 @app.get("/")   # devuelve informacion basica de la API
 def root():
@@ -41,3 +43,12 @@ def health():
     return {
         "status": "ok"
     }
+
+
+@app.get("/ready")
+def readiness(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT id FROM appointments LIMIT 0"))
+    except SQLAlchemyError:
+        raise HTTPException(503, "Database unavailable") from None
+    return {"status": "ready"}

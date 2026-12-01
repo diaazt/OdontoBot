@@ -1,3 +1,4 @@
+from security import create_access_token
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import URL, create_engine
@@ -27,29 +28,29 @@ test_engine = create_engine(
 
 @pytest.fixture(scope="session", autouse=True)
 def prepare_test_database():
-    Base.metadata.create_all(bind=test_engine)
-
-    yield
-
-    Base.metadata.drop_all(bind=test_engine)
+    with test_engine.connect() as connection:
+        connection.exec_driver_sql("CREATE TEMP TABLE test_session_marker (id integer)")
+        connection.exec_driver_sql("SET search_path TO pg_temp")
+        Base.metadata.create_all(connection)
+        connection.commit()
+        yield connection
+    test_engine.dispose()
 
 
 @pytest.fixture
-def db():
-    connection = test_engine.connect()
+def db(prepare_test_database):
+    connection = prepare_test_database
     transaction = connection.begin()
-    session = Session(bind=connection)
-
+    session = Session(bind=connection, join_transaction_mode="create_savepoint")
     try:
         yield session
     finally:
         session.close()
         transaction.rollback()
-        connection.close()
 
 
 @pytest.fixture
-def client(db):
+def anonymous_client(db):
     def override_get_db():
         yield db
 
@@ -59,3 +60,11 @@ def client(db):
         yield test_client
 
     app.dependency_overrides.clear()
+
+@pytest.fixture
+def client(anonymous_client, db):
+    user = models.User(email="staff@example.com", password_hash="unused", role="secretary", active=True)
+    db.add(user)
+    db.flush()
+    anonymous_client.headers["Authorization"] = f"Bearer {create_access_token(user.id)}"
+    return anonymous_client

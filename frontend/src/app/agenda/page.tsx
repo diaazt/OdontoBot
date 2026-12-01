@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Suspense,
   useEffect,
   useMemo,
   useState,
@@ -22,13 +23,14 @@ import {
   UserX,
 } from "lucide-react";
 
+import { useSearchParams } from "next/navigation";
 import AppShell from "@/components/app-shell";
 import NewAppointmentDialog from "@/components/new-appointment-dialog";
 import RescheduleAppointmentDialog from "@/components/reschedule-appointment-dialog";
 
 import {
   deleteAppointment,
-  getAppointments,
+  getDayAppointments,
   getPatients,
   getProfessionals,
   getServices,
@@ -72,12 +74,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 
-type AgendaFilter =
-  | "all"
-  | "active"
-  | "cancelled"
-  | "trash";
+const filters = [
+  ["all", "Todos"],
+  ["active", "Activos"],
+  ["scheduled", "Por confirmar"],
+  ["cancelled", "Cancelados"],
+  ["trash", "Papelera"],
+] as const;
 
+type AgendaFilter = typeof filters[number][0];
 
 function getDateKey(date: Date) {
   return [
@@ -208,6 +213,10 @@ function getPersonName(
 
 
 export default function AgendaPage() {
+  return <Suspense fallback={<p>Cargando agenda...</p>}><Agenda /></Suspense>;
+}
+
+function Agenda() {
   const [
     selectedDate,
     setSelectedDate,
@@ -240,13 +249,15 @@ export default function AgendaPage() {
   ] =
     useState<Service[]>([]);
 
-  const [
-    agendaFilter,
-    setAgendaFilter,
-  ] =
-    useState<AgendaFilter>(
-      "all"
-    );
+  const params = useSearchParams();
+  const agendaFilter = filters.find(([key]) => key === params.get("estado"))?.[0] ?? "all";
+
+  function setAgendaFilter(value: AgendaFilter) {
+    const url = new URL(window.location.href);
+    if (value === "all") url.searchParams.delete("estado");
+    else url.searchParams.set("estado", value);
+    window.history.replaceState(null, "", url.toString());
+  }
 
   const [
     newAppointmentOpen,
@@ -329,86 +340,31 @@ export default function AgendaPage() {
 
 
   useEffect(() => {
-    async function loadAgenda() {
-      setLoading(true);
-      setError("");
-
-      const token =
-        sessionStorage.getItem(
-          "odontobot_access_token"
-        );
-
-      if (!token) {
-        setLoading(false);
-        return;
-      }
-
-      setAuthToken(
-        token
-      );
-
-      try {
-        const [
-          appointmentsData,
-          patientsData,
-          professionalsData,
-          servicesData,
-        ] =
-          await Promise.all([
-            getAppointments(
-              token,
-              {
-                includeDeleted:
-                  true,
-                pageSize: 100,
-              }
-            ),
-
-            getPatients(
-              token
-            ),
-
-            getProfessionals(
-              token
-            ),
-
-            getServices(
-              token
-            ),
-          ]);
-
-        setAppointments(
-          appointmentsData
-        );
-
-        setPatients(
-          patientsData
-        );
-
-        setProfessionals(
-          professionalsData
-        );
-
-        setServices(
-          servicesData
-        );
-      } catch (error) {
-        setError(
-          error instanceof Error
-            ? error.message
-            : "No se pudo cargar la agenda"
-        );
-      } finally {
-        setLoading(
-          false
-        );
-      }
+    if (!selectedDate) return;
+    const token = sessionStorage.getItem("odontobot_access_token");
+    if (!token) {
+      setLoading(false);
+      return;
     }
-
-    loadAgenda();
-  }, [
-    refreshKey,
-  ]);
+    setAuthToken(token);
+    let current = true;
+    setLoading(true);
+    setError("");
+    Promise.all([
+      getDayAppointments(token, selectedDate, true), getPatients(token), getProfessionals(token), getServices(token),
+    ]).then(([rows, patientList, professionalList, serviceList]) => {
+      if (!current) return;
+      setAppointments(rows);
+      setPatients(patientList);
+      setProfessionals(professionalList);
+      setServices(serviceList);
+    }).catch((err: unknown) => {
+      if (current) setError(err instanceof Error ? err.message : "No se pudo cargar la agenda");
+    }).finally(() => {
+      if (current) setLoading(false);
+    });
+    return () => { current = false; };
+  }, [selectedDate, refreshKey]);
 
 
   async function handleStatusChange(
@@ -640,6 +596,10 @@ export default function AgendaPage() {
               return false;
             }
 
+            if (agendaFilter === "scheduled") {
+              return appointment.status === "scheduled";
+            }
+
             if (
               agendaFilter ===
               "active"
@@ -682,6 +642,10 @@ export default function AgendaPage() {
 
 
   function getEmptyMessage() {
+    if (agendaFilter === "scheduled") {
+      return { title: "No hay turnos por confirmar", description: "No quedan confirmaciones pendientes para este día." };
+    }
+
     if (
       agendaFilter ===
       "trash"
@@ -795,6 +759,7 @@ export default function AgendaPage() {
               <Button
                 variant="outline"
                 size="icon"
+                aria-label="Día anterior"
                 disabled={
                   !selectedDate
                 }
@@ -834,6 +799,7 @@ export default function AgendaPage() {
               <Button
                 variant="outline"
                 size="icon"
+                aria-label="Día siguiente"
                 disabled={
                   !selectedDate
                 }
@@ -856,6 +822,16 @@ export default function AgendaPage() {
                 <ChevronRight className="size-4" />
               </Button>
 
+              <input
+                type="date"
+                aria-label="Fecha de la agenda"
+                className="min-w-0 rounded-md border border-zinc-200 bg-white px-2 py-1 text-sm"
+                value={selectedDate ? getDateKey(selectedDate) : ""}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  if (value) setSelectedDate(new Date(value + "T12:00:00"));
+                }}
+              />
             </div>
 
 
@@ -884,99 +860,20 @@ export default function AgendaPage() {
         {/* FILTERS */}
         <div className="mb-6 flex flex-wrap gap-2">
 
-          <Button
-            variant={
-              agendaFilter ===
-              "all"
-                ? "default"
-                : "outline"
-            }
-            onClick={() =>
-              setAgendaFilter(
-                "all"
-              )
-            }
-            className={
-              agendaFilter ===
-              "all"
+          {filters.map(([key, label]) => (
+            <Button
+              key={key}
+              aria-pressed={agendaFilter === key}
+              variant={agendaFilter === key ? "default" : "outline"}
+              onClick={() => setAgendaFilter(key)}
+              className={agendaFilter === key
                 ? "bg-zinc-950 text-white hover:bg-zinc-800"
-                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
-            }
-          >
-            Todos
-          </Button>
-
-
-          <Button
-            variant={
-              agendaFilter ===
-              "active"
-                ? "default"
-                : "outline"
-            }
-            onClick={() =>
-              setAgendaFilter(
-                "active"
-              )
-            }
-            className={
-              agendaFilter ===
-              "active"
-                ? "bg-zinc-950 text-white hover:bg-zinc-800"
-                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
-            }
-          >
-            Activos
-          </Button>
-
-
-          <Button
-            variant={
-              agendaFilter ===
-              "cancelled"
-                ? "default"
-                : "outline"
-            }
-            onClick={() =>
-              setAgendaFilter(
-                "cancelled"
-              )
-            }
-            className={
-              agendaFilter ===
-              "cancelled"
-                ? "bg-zinc-950 text-white hover:bg-zinc-800"
-                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
-            }
-          >
-            Cancelados
-          </Button>
-
-
-          <Button
-            variant={
-              agendaFilter ===
-              "trash"
-                ? "default"
-                : "outline"
-            }
-            onClick={() =>
-              setAgendaFilter(
-                "trash"
-              )
-            }
-            className={
-              agendaFilter ===
-              "trash"
-                ? "bg-zinc-950 text-white hover:bg-zinc-800"
-                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"
-            }
-          >
-            <Trash2 className="mr-2 size-4" />
-
-            Papelera
-          </Button>
-
+                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100"}
+            >
+              {key === "trash" && <Trash2 className="mr-2 size-4" />}
+              {label}
+            </Button>
+          ))}
         </div>
 
 

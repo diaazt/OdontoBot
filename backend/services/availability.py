@@ -186,6 +186,7 @@ def create_time_off(
             "Professional does not exist or is not active."
         )
 
+    crud.lock_professional_schedule(db, professional_id)
     overlapping_time_off = crud.find_overlapping_time_off(
         db=db,
         professional_id=professional_id,
@@ -277,6 +278,7 @@ def update_time_off(
             "end_at must be after start_at."
         )
 
+    crud.lock_professional_schedule(db, db_time_off.professional_id)
     overlapping_time_off = crud.find_overlapping_time_off(
         db=db,
         professional_id=db_time_off.professional_id,

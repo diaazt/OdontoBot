@@ -268,6 +268,28 @@ export async function getAppointments(
 }
 
 
+export async function getDayAppointments(
+  token: string,
+  day: Date,
+  includeDeleted = false
+): Promise<Appointment[]> {
+  const start = new Date(day);
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  const rows: Appointment[] = [];
+  for (let page = 1; ; page++) {
+    const batch = await getAppointments(token, {
+      startFrom: start.toISOString(),
+      startUntil: end.toISOString(),
+      includeDeleted, page, pageSize: 100,
+    });
+    rows.push(...batch);
+    if (batch.length < 100) return rows;
+  }
+}
+
+
 type CreateAppointmentData = {
   patient_id: number;
   professional_id: number;
@@ -1709,5 +1731,13 @@ export async function interpretAIReception(
     );
   }
 
+  return response.json();
+}
+export type ActivityDay = {date:string} & Record<AppointmentStatus,number>;
+
+export async function getActivityReport(token:string,start:string,end:string): Promise<{timezone:string;days:ActivityDay[]}> {
+  const query = new URLSearchParams({start,end});
+  const response = await fetch(API_URL + "/reports/activity?" + query, {headers:getAuthHeaders(token), cache:"no-store"});
+  if (!response.ok) throw new Error(await getApiErrorMessage(response,"No se pudo cargar el informe."));
   return response.json();
 }

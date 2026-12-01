@@ -9,8 +9,9 @@ import {
   Bot,
   CalendarDays,
   LayoutDashboard,
+  ChartColumn,
   LogOut,
-  Settings,
+  Menu,
   Stethoscope,
   Users,
   UserRoundCog,
@@ -37,6 +38,7 @@ type NavigationItem = {
 
 
 const navigation: NavigationItem[] = [
+  { label: "Informes", href: "/informes", icon: ChartColumn, roles: ["admin"] },
   {
     label: "Dashboard",
     href: "/dashboard",
@@ -227,22 +229,6 @@ export default function AppShell({
               </Link>
             </div>
 
-            {user.role === "admin" && (
-              <div className="mt-8">
-                <p className="mb-2 px-3 text-xs font-medium uppercase tracking-wider text-zinc-600">
-                  Sistema
-                </p>
-
-                <Link
-                  href="/settings"
-                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-zinc-400 transition hover:bg-white/5 hover:text-white"
-                >
-                  <Settings className="size-4" />
-
-                  Configuración
-                </Link>
-              </div>
-            )}
           </nav>
 
           {/* USER */}
@@ -283,6 +269,19 @@ export default function AppShell({
             </div>
 
             <div className="flex items-center gap-3">
+              <details className="relative lg:hidden">
+                <summary className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                  <Menu className="size-4" /> Menú
+                </summary>
+                <nav aria-label="Navegación móvil" className="absolute right-0 z-50 mt-2 w-52 rounded-lg border bg-white p-2 shadow-lg">
+                  {visibleNavigation.map(item => (
+                    <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined}
+                      className="block rounded px-3 py-2 hover:bg-zinc-100">{item.label}</Link>
+                  ))}
+                  <Link href="/ai-reception" className="block px-3 py-2">Recepción inteligente</Link>
+                  <button onClick={handleLogout} className="w-full border-t px-3 py-2 text-left">Cerrar sesión</button>
+                </nav>
+              </details>
               <Badge
                 variant="outline"
                 className="capitalize"
