@@ -39,4 +39,4 @@ def restore_patient(
     patient_id: int
 ) -> models.Patient | None:
 
-    return crud.restore_patient(db, patient_id)
+    return crud.restore_patient(db, patient_id) 
