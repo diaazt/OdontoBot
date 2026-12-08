@@ -58,10 +58,6 @@ def create_appointment(
     "/",
     response_model=schemas.AppointmentListResponse
 )
-@router.get(
-    "/",
-    response_model=schemas.AppointmentListResponse
-)
 def get_appointments(
     patient_id: int | None = Query(
         default=None,
