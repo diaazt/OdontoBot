@@ -1,6 +1,5 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import BookingDemo from "./booking-demo";
 import AppShell from "@/components/app-shell";
 import {receptionRequest} from "@/lib/api";
 
@@ -46,7 +45,6 @@ function InboxView(){
     {error&&<p role="alert" className="text-red-700">{error}</p>}
     {!inbox?<p>Cargando bandeja…</p>:<>
       <p className="rounded-xl border bg-white p-4">{inbox.configured?"Credenciales de WhatsApp configuradas.":"Conexión pendiente. Configurá el número de prueba de Meta y el webhook HTTPS."}</p>
-      <BookingDemo/>
       <div className="grid gap-4 md:grid-cols-[1fr_2fr]"><section className="space-y-2">
         <h2 className="font-semibold">Conversaciones</h2>
         {!inbox.chats.length&&<p className="text-zinc-600">Todavía no llegaron mensajes.</p>}

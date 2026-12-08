@@ -9,7 +9,7 @@ from routers import appointments, auth, availability, patients, professionals, s
 from fastapi.middleware.cors import CORSMiddleware
 from routers import ai_reception, reports
 
-from routers import whatsapp, whatsapp_demo, clinic
+from routers import whatsapp, clinic
 from services.whatsapp_delivery import lifespan
 
 app = FastAPI(
@@ -32,7 +32,6 @@ for clinical_router in (patients.router, appointments.router):
     app.include_router(clinical_router, dependencies=[Depends(require_roles('admin','secretary'))])
 app.include_router(clinic.router)
 app.include_router(whatsapp.router)
-app.include_router(whatsapp_demo.router)
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(ai_reception.router, dependencies=[Depends(require_roles('admin','secretary'))])

@@ -301,7 +301,6 @@ export default function AppShell({
             </div>
           </header>
 
-          {process.env.NEXT_PUBLIC_LOCAL_DEMO==="1" && <Link href="/demo" className="block bg-violet-50 px-6 py-3 text-sm font-medium text-violet-800">Demo local · Cambiar de perfil</Link>}
           {children}
         </section>
 
